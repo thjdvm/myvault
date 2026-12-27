@@ -1,0 +1,2043 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- 외부 통신 제한: 아래 시세·환율·경제지표 주소 9곳 외에는 어떤 서버에도 연결할 수 없습니다 (시세 연동을 켰을 때만 사용) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://api.frankfurter.dev https://open.er-api.com https://api.upbit.com https://finnhub.io https://apis.data.go.kr https://api.db.nomics.world https://api.bls.gov https://api.eia.gov https://api.coingecko.com https://www.alphavantage.co https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://*.livefilestore.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#3182f6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>마이볼트 자산관리</title>
+<style>
+:root{--bg:#f2f4f6;--card:#fff;--text:#191f28;--sub:#6b7684;--line:#e5e8eb;--blue:#3182f6;--blue-soft:#e8f3ff;--red:#f04452;--green:#16a34a;--orange:#ff8a00;--shadow:0 1px 3px rgba(0,0,0,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#101215;--card:#1b1e23;--text:#eceef1;--sub:#9aa3ae;--line:#2c3037;--blue-soft:#1c2a3d;--shadow:none}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:15px;-webkit-text-size-adjust:100%}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:9px 14px;background:var(--blue-soft);color:var(--blue);font-weight:600}
+button.primary{background:var(--blue);color:#fff}
+button.ghost{background:transparent;color:var(--sub);padding:6px 8px}
+button.danger{background:#fdecee;color:var(--red)}
+button.sm{padding:5px 10px;font-size:13px;border-radius:8px}
+input,select,textarea{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:80px;resize:vertical}
+label.f{display:block;margin:10px 0 4px;font-size:13px;color:var(--sub)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 14px 110px}
+header.top{position:sticky;top:0;z-index:20;background:var(--bg);padding:env(safe-area-inset-top) 0 0}
+.topbar{max-width:1080px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:12px 14px 6px}
+.topbar h1{font-size:18px;margin:0;flex:1}
+nav.tabs{max-width:1080px;margin:0 auto;display:flex;gap:6px;overflow-x:auto;padding:6px 14px 10px;scrollbar-width:none}
+nav.tabs::-webkit-scrollbar{display:none}
+nav.tabs button{white-space:nowrap;background:var(--card);color:var(--sub);box-shadow:var(--shadow)}
+nav.tabs button.on{background:var(--text);color:var(--bg)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.grid.k4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.card{background:var(--card);border-radius:18px;padding:18px;box-shadow:var(--shadow);margin-bottom:12px;min-width:0}
+.grid>.card{margin-bottom:0}
+.card h2{font-size:16px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.card h2 .sp{flex:1}
+.hero .big{font-size:32px;font-weight:800;letter-spacing:-.5px;margin:4px 0}
+.muted{color:var(--sub);font-size:13px}
+.kpi .v{font-size:20px;font-weight:700;margin-top:4px}
+.pos{color:var(--red)}.neg{color:var(--blue)} /* 한국식: 상승 빨강, 하락 파랑 */
+.inc{color:var(--blue)}.exp{color:var(--text)}
+.row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .grow{flex:1;min-width:0}
+.row .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .amt{font-weight:700;text-align:right;white-space:nowrap}
+.row.click{cursor:pointer}
+.ico{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;background:var(--bg);flex:none}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:6px;background:var(--bg);color:var(--sub);margin-right:4px;font-weight:600}
+.tag.b{background:var(--blue-soft);color:var(--blue)}.tag.r{background:#fdecee;color:var(--red)}.tag.o{background:#fff3e0;color:var(--orange)}.tag.g{background:#e7f7ec;color:var(--green)}
+.bar{height:8px;background:var(--bg);border-radius:8px;overflow:hidden;margin-top:6px}
+.bar>i{display:block;height:100%;background:var(--blue);border-radius:8px}
+.bar.warn>i{background:var(--orange)}.bar.over>i{background:var(--red)}.bar.ok>i{background:var(--green)}
+.seg{display:inline-flex;background:var(--bg);border-radius:10px;padding:3px;gap:2px}
+.seg button{background:transparent;color:var(--sub);padding:6px 12px}
+.seg button.on{background:var(--card);color:var(--text);box-shadow:var(--shadow)}
+.flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--sub);font-weight:600;font-size:12px}
+.tbl{overflow-x:auto}
+.empty{color:var(--sub);text-align:center;padding:26px 0;font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.chartwrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.cc{width:100%;height:auto;display:block}
+#fab{position:fixed;right:20px;bottom:calc(22px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;background:var(--blue);color:#fff;font-size:30px;box-shadow:0 6px 18px rgba(49,130,246,.45);z-index:30;padding:0}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+@media(min-width:700px){.modal-bg{align-items:center}}
+.modal{background:var(--card);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.modal{border-radius:22px}}
+.modal h3{margin:0 0 6px;font-size:18px}
+.modal .acts{display:flex;gap:8px;margin-top:18px}
+.modal .acts button{flex:1;padding:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chips button{background:var(--bg);color:var(--sub);font-weight:500;padding:6px 11px}
+.chips button.on{background:var(--blue);color:#fff}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#333d4b;color:#fff;padding:11px 18px;border-radius:12px;font-size:14px;z-index:60;opacity:0;transition:.25s;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1}
+.lock{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.lock .box{background:var(--card);border-radius:24px;padding:28px;width:100%;max-width:400px;box-shadow:var(--shadow)}
+.lock h1{margin:0 0 4px;font-size:22px}
+.lock .acts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.lock .acts button{padding:13px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;font-size:12px}
+.cal .h{text-align:center;color:var(--sub);padding:4px 0}
+.cal .d{background:var(--bg);border-radius:8px;min-height:62px;padding:4px;cursor:pointer;overflow:hidden}
+.cal .d.x{background:transparent;cursor:default}
+.cal .d.today{outline:2px solid var(--blue)}
+.cal .d.sel{background:var(--blue-soft)}
+.cal .d b{display:block;font-weight:600;margin-bottom:2px}
+.cal .d .e{color:var(--text);font-size:11px}.cal .d .i{color:var(--blue);font-size:11px}
+.creditcard{border-radius:14px;padding:14px;color:#fff;background:linear-gradient(135deg,#3182f6,#1b4fa8);margin-bottom:10px}
+.creditcard.chk{background:linear-gradient(135deg,#00a37a,#036b52)}
+.creditcard .n{font-size:13px;opacity:.85}
+.creditcard .t{font-size:17px;font-weight:700;margin:2px 0 8px}
+.benefit{font-size:13px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.benefit:last-child{border-bottom:0}
+.benefit mark{background:#fff3b0;color:#000;border-radius:3px}
+.hint{background:var(--blue-soft);color:var(--blue);padding:10px 12px;border-radius:12px;font-size:13px;margin:8px 0}
+.warnbox{background:#fff3e0;color:#8a4b00;padding:10px 12px;border-radius:12px;font-size:13px;margin:8px 0}
+@media (prefers-color-scheme:dark){.warnbox{background:#3a2a12;color:#ffcf8a}.tag.r,button.danger{background:#3a1c20}.tag.o{background:#3a2a12}.tag.g{background:#15301f}}
+.mask .money{filter:blur(7px);user-select:none}
+.conf{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;font-size:13px}
+.conf .opt{display:flex;gap:8px;align-items:flex-start;margin-top:6px}
+.conf pre{white-space:pre-wrap;margin:0;font-family:inherit;color:var(--sub);font-size:12px}
+</style>
+</head>
+<body>
+<div id="lockScreen" class="lock"></div>
+<div id="app" hidden>
+  <header class="top">
+    <div class="topbar">
+      <h1>🔒 마이볼트</h1>
+      <button class="ghost" id="odBadge" data-act="odBadge" hidden style="font-size:13px"></button>
+      <button class="ghost" data-act="toggleMask" title="금액 가리기">👁</button>
+      <button class="ghost" data-act="lock" title="잠그기">잠금</button>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+  </header>
+  <main class="wrap" id="view"></main>
+  <button id="fab" data-act="quickTx" title="빠른 입력">+</button>
+</div>
+<div id="modalRoot"></div>
+<div id="toast"></div>
+<input type="file" id="fileIn" accept=".vault,application/json,application/octet-stream" hidden>
+<input type="file" id="csvIn" accept=".csv,text/csv,text/plain" hidden>
+
+<script>
+'use strict';
+/* =========================================================
+   마이볼트 자산관리 (프로토타입)
+   - 모든 데이터는 이 기기 브라우저 저장소에 AES-256-GCM으로 암호화 저장
+   - 키는 마스터 비밀번호에서 PBKDF2-SHA256(60만 회)로 생성, 비밀번호는 저장하지 않음
+   - 기기 간 동기화: 암호화 .vault 파일 내보내기/가져오기 + 항목 단위 병합
+   ========================================================= */
+
+const APP_VER = 1;            // 암호화 파일(봉투) 형식 버전
+const SCHEMA_VERSION = 3;     // 데이터 구조 버전: 구조를 바꿀 때마다 올리고 MIGRATIONS에 변환 규칙 추가
+const CURS = ['KRW', 'USD', 'JPY', 'EUR'];
+const CUR_SYM = { KRW: '₩', USD: '$', JPY: '¥', EUR: '€' };
+const KDF_ITER = 600000;
+const LS_VAULT = 'mv_vault', LS_BACKUP = 'mv_backup', LS_DEV = 'mv_device', LS_FAIL = 'mv_fail', LS_SYNC = 'mv_lastsync';
+const COLLS = ['accounts','cards','assets','holdings','tx','debts','goals','subs','ins','snaps'];
+
+const CLS = ['국내주식','해외주식','채권','금·원자재','리츠·부동산','암호화폐','현금성'];
+const CLS_COLOR = ['#3182f6','#7c5cff','#16a34a','#f5b100','#ff6b6b','#ff8a00','#8b95a1'];
+const EXP_CATS = ['식비','카페·간식','교통','쇼핑','생활','주거·통신','의료·건강','문화·여가','교육','경조사','여행','기타'];
+const EXP_ICON = {'식비':'🍚','카페·간식':'☕','교통':'🚇','쇼핑':'🛍','생활':'🧺','주거·통신':'🏠','의료·건강':'💊','문화·여가':'🎬','교육':'📚','경조사':'💐','여행':'✈️','기타':'📦'};
+const INC_CATS = ['급여','부수입','상여','금융수입','용돈','기타'];
+const ACC_TYPES = ['입출금','예금','적금','파킹·CMA','증권','외화','연금','기타'];
+const ASSET_CATS = ['부동산','자동차','보증금','연금·퇴직금','현금','귀금속','기타'];
+const PALETTE = ['#3182f6','#7c5cff','#16a34a','#f5b100','#ff6b6b','#ff8a00','#00b8d9','#e64980','#8b95a1','#2f9e44','#845ef7','#495057'];
+
+/* ---------- 유틸 ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+const now = () => Date.now();
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today = () => ymd(new Date());
+const thisMonth = () => today().slice(0, 7);
+const num = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return isFinite(n) ? n : 0; };
+const sum = (arr, f) => arr.reduce((a, x) => a + (f ? f(x) : x), 0);
+const won = n => `<span class="money">${Math.round(n).toLocaleString('ko-KR')}원</span>`;
+const wonShort = n => {
+  const neg = n < 0; n = Math.abs(Math.round(n));
+  let s;
+  if (n >= 1e8) { const e = Math.floor(n / 1e8), m = Math.round((n % 1e8) / 1e4); s = `${e}억${m ? ' ' + m.toLocaleString('ko-KR') + '만' : ''}원`; }
+  else if (n >= 1e4) s = `${Math.round(n / 1e4).toLocaleString('ko-KR')}만원`;
+  else s = `${n.toLocaleString('ko-KR')}원`;
+  return `<span class="money">${neg ? '-' : ''}${s}</span>`;
+};
+const pct = (v, d = 1) => `${(isFinite(v) ? v : 0).toFixed(d)}%`;
+const monthAdd = (ym, k) => { const [y, m] = ym.split('-').map(Number); const d = new Date(y, m - 1 + k, 1); return `${d.getFullYear()}-${pad(d.getMonth()+1)}`; };
+const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+const dday = d => { const n = daysBetween(today(), d); return n === 0 ? 'D-DAY' : n > 0 ? `D-${n}` : `D+${-n}`; };
+const daysInMonth = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); };
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2200); }
+
+/* ---------- 암호화 ---------- */
+const te = new TextEncoder(), td = new TextDecoder();
+function b64(buf) { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+function unb64(s) { const bin = atob(s); const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b; }
+async function deriveKey(pw, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function seal(obj, key, salt, iter, meta) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(obj)));
+  return { fmt: 'myvault', v: APP_VER, kdf: { alg: 'PBKDF2-SHA256', iter, salt: b64(salt) }, enc: 'AES-256-GCM', iv: b64(iv), ct: b64(ct), meta: meta || {} };
+}
+async function open_(env, key) {
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, key, unb64(env.ct));
+  return JSON.parse(td.decode(pt));
+}
+
+/* ---------- 상태 ---------- */
+const S = { key: null, salt: null, iter: KDF_ITER, pw: null, db: null, tab: 'dash', sub: {}, month: thisMonth(), mask: false, selDay: null, benefitQ: '' };
+
+function deviceInfo() {
+  let d = null; try { d = JSON.parse(localStorage.getItem(LS_DEV)); } catch (e) {}
+  if (!d) { d = { id: uid(), label: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? '폰' : 'PC' }; localStorage.setItem(LS_DEV, JSON.stringify(d)); }
+  return d;
+}
+
+function emptyDB() {
+  const db = { meta: { v: APP_VER, schema: SCHEMA_VERSION, created: now() }, settings: defaultSettings(), market: {} };
+  COLLS.forEach(c => db[c] = []);
+  return db;
+}
+function defaultSettings() {
+  return {
+    id: 'settings', updatedAt: 0,
+    targets: { '국내주식': 20, '해외주식': 40, '채권': 25, '금·원자재': 5, '리츠·부동산': 0, '암호화폐': 0, '현금성': 10 },
+    budgets: { '식비': 600000, '카페·간식': 100000, '교통': 120000, '쇼핑': 300000, '문화·여가': 150000 },
+    monthlyBudget: 2000000, autoLock: 5, rebalBand: 5,
+    fxRates: { USD: 1400, JPY: 9.4, EUR: 1500 }, fxAt: 0, fxSrc: '',
+    quotes: { enabled: false, auto: false, finnhubKey: '', dataGoKey: '', eiaKey: '', avKey: '' }, fomcNotes: {},
+    taxLow: true, limits: { pension: 6000000, pensionIrp: 9000000, isa: 20000000 }
+  };
+}
+
+/* ---------- 데이터 구조 버전 관리 ----------
+   규칙: 필드는 지우거나 이름을 바꾸지 않고 추가만 한다. 바꿔야 하면 여기 변환 규칙을 추가한다.
+   옛 데이터·옛 .vault 파일은 열 때 자동으로 최신 구조로 변환되고, 변환 전 원본은 따로 보관된다. */
+const MIGRATIONS = {
+  1: db => { // v1 → v2: 다중 통화(계좌·환율), 시세 연동 설정
+    const st = db.settings || {};
+    st.fxRates = Object.assign({ USD: 1400, JPY: 9.4, EUR: 1500 }, st.fxRates || {});
+    if (st.fx) st.fxRates.USD = num(st.fx);
+    delete st.fx;
+    st.quotes = Object.assign({ enabled: false, auto: false, finnhubKey: '', dataGoKey: '' }, st.quotes || {});
+    db.settings = st;
+    (db.accounts || []).forEach(a => { if (!a.deleted && !a.cur) a.cur = 'KRW'; });
+    (db.holdings || []).forEach(h => { if (!h.deleted && !h.cur) h.cur = 'KRW'; });
+  },
+  2: db => { // v2 → v3: 시장 보고 데이터 저장소(기기별, 동기화 안 함), FOMC 메모
+    db.market = db.market || {};
+    db.settings = db.settings || {};
+    db.settings.fomcNotes = db.settings.fomcNotes || {};
+  }
+};
+const schemaOf = db => (db && db.meta && (db.meta.schema || db.meta.v)) || 1;
+function migrate(db) { // 반환: 원래 버전
+  db.meta = db.meta || {};
+  const from = schemaOf(db);
+  if (from > SCHEMA_VERSION) return from; // 더 새 버전 앱에서 저장된 데이터: 건드리지 않음
+  let v = from;
+  while (v < SCHEMA_VERSION) { const f = MIGRATIONS[v]; if (!f) throw new Error('변환 규칙 없음: v' + v); f(db); v++; }
+  COLLS.forEach(c => { if (!Array.isArray(db[c])) db[c] = []; });
+  db.meta.schema = v;
+  return from;
+}
+
+const live = c => (S.db[c] || []).filter(r => !r.deleted);
+const byId = (c, id) => live(c).find(r => r.id === id);
+function upsert(c, rec) {
+  rec.updatedAt = now();
+  if (!rec.id) rec.id = uid();
+  const arr = S.db[c], i = arr.findIndex(r => r.id === rec.id);
+  if (i >= 0) arr[i] = rec; else arr.push(rec);
+  persist();
+  return rec;
+}
+function removeRec(c, id) {
+  const arr = S.db[c], i = arr.findIndex(r => r.id === id);
+  if (i >= 0) arr[i] = { id, deleted: true, updatedAt: now() }; // 삭제 표시(툼스톤): 병합 시 되살아나지 않음
+  persist();
+}
+function setSettings(patch) { Object.assign(S.db.settings, patch, { updatedAt: now() }); persist(); }
+
+let saveTimer = null, saving = Promise.resolve();
+function persist() { if (S.readOnly) return; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 250); if (typeof odSchedule === 'function') odSchedule(); }
+function flush() {
+  clearTimeout(saveTimer);
+  if (!S.key || S.readOnly) return saving;
+  const db = S.db, key = S.key, salt = S.salt, iter = S.iter;
+  saving = saving.then(async () => { const env = await seal(db, key, salt, iter); localStorage.setItem(LS_VAULT, JSON.stringify(env)); }).catch(e => toast('저장 실패: ' + e.message));
+  return saving;
+}
+
+/* ---------- 잠금 화면 ---------- */
+function hasVault() { return !!localStorage.getItem(LS_VAULT); }
+function renderLock(msg) {
+  $('#app').hidden = true; $('#lockScreen').hidden = false;
+  const exists = hasVault();
+  $('#lockScreen').innerHTML = exists ? `
+    <div class="box">
+      <h1>🔒 마이볼트</h1>
+      <div class="muted">마스터 비밀번호로 잠금을 풀어 주세요.</div>
+      <form id="unlockForm">
+        <label class="f">마스터 비밀번호</label>
+        <input type="password" id="pw" autocomplete="current-password" autofocus>
+        ${msg ? `<div class="warnbox">${esc(msg)}</div>` : ''}
+        ${OD.loginErr && odState().linked ? `<div class="warnbox">${esc(OD.loginErr)} <button type="button" class="sm" data-act="odReconnect">원드라이브 다시 연결</button></div>` : ''}
+        <div class="acts"><button class="primary" type="submit">잠금 해제</button></div>
+      </form>
+      <div class="muted" style="margin-top:14px">데이터는 이 기기에 암호화되어 저장돼요.${odState().linked ? ' 원드라이브에는 암호화된 파일만 올라가요.' : ''}</div>
+    </div>` : `
+    <div class="box">
+      <h1>마이볼트 시작하기</h1>
+      <div class="muted">외부 서버 없이 이 기기에만 저장되는 암호화 자산관리장부예요.</div>
+      <form id="setupForm">
+        <label class="f">마스터 비밀번호 (10자 이상 권장)</label>
+        <input type="password" id="pw1" autocomplete="new-password">
+        <label class="f">비밀번호 확인</label>
+        <input type="password" id="pw2" autocomplete="new-password">
+        <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sample" checked style="width:auto"> 샘플 데이터로 둘러보기</label>
+        <div class="warnbox">비밀번호를 잊으면 누구도 데이터를 복구할 수 없어요. 안전한 곳에 따로 적어 두세요.</div>
+        ${msg ? `<div class="warnbox">${esc(msg)}</div>` : ''}
+        <div class="acts">
+          <button class="primary" type="submit">새 장부 만들기</button>
+          <button type="button" data-act="importInit">다른 기기의 .vault 파일로 시작</button>
+          ${odHttps() ? '<button type="button" data-act="odStart">☁️ 원드라이브의 장부로 시작</button>' : ''}
+        </div>
+      </form>
+    </div>`;
+  const uf = $('#unlockForm'), sf = $('#setupForm');
+  if (uf) uf.addEventListener('submit', e => { e.preventDefault(); unlock($('#pw').value); });
+  if (sf) sf.addEventListener('submit', e => { e.preventDefault(); setup($('#pw1').value, $('#pw2').value, $('#sample').checked); });
+  setTimeout(() => { const p = $('#pw') || $('#pw1'); p && p.focus(); }, 50);
+}
+
+function failState() { try { return JSON.parse(localStorage.getItem(LS_FAIL)) || { n: 0, until: 0 }; } catch (e) { return { n: 0, until: 0 }; } }
+async function unlock(pw) {
+  const f = failState();
+  if (f.until > now()) return renderLock(`비밀번호를 여러 번 틀려 ${Math.ceil((f.until - now()) / 1000)}초 후에 다시 시도할 수 있어요.`);
+  const env = JSON.parse(localStorage.getItem(LS_VAULT));
+  const salt = unb64(env.kdf.salt);
+  try {
+    const key = await deriveKey(pw, salt, env.kdf.iter);
+    const db = await open_(env, key);
+    localStorage.removeItem(LS_FAIL);
+    if (schemaOf(db) < SCHEMA_VERSION) localStorage.setItem('mv_premigrate_v' + schemaOf(db), JSON.stringify(env)); // 변환 전 원본 보관
+    startSession(db, key, salt, env.kdf.iter, pw);
+  } catch (e) {
+    f.n++;
+    if (f.n >= 5) f.until = now() + Math.min(300, 15 * 2 ** (f.n - 5)) * 1000; // 5회부터 대기 시간 증가
+    localStorage.setItem(LS_FAIL, JSON.stringify(f));
+    renderLock(`비밀번호가 맞지 않아요. (${f.n}회 실패)`);
+  }
+}
+async function setup(p1, p2, sample) {
+  if (p1.length < 6) return renderLock('비밀번호는 6자 이상이어야 해요.');
+  if (p1 !== p2) return renderLock('두 비밀번호가 서로 달라요.');
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await deriveKey(p1, salt, KDF_ITER);
+  const db = sample ? sampleDB() : emptyDB();
+  startSession(db, key, salt, KDF_ITER, p1);
+  await flush();
+  toast('새 장부를 만들었어요');
+}
+function startSession(db, key, salt, iter, pw) {
+  const from = migrate(db);
+  S.readOnly = from > SCHEMA_VERSION;
+  COLLS.forEach(c => { if (!Array.isArray(db[c])) db[c] = []; });
+  const ds = defaultSettings();
+  db.settings = Object.assign(ds, db.settings || {});
+  db.settings.quotes = Object.assign(defaultSettings().quotes, db.settings.quotes || {});
+  db.settings.fxRates = Object.assign(defaultSettings().fxRates, db.settings.fxRates || {});
+  Object.assign(S, { db, key, salt, iter, pw });
+  if (from < SCHEMA_VERSION) setTimeout(() => { flush(); toast(`데이터를 새 구조(v${SCHEMA_VERSION})로 변환했어요. 원본은 따로 보관돼요`); }, 0);
+  if (S.readOnly) setTimeout(() => toast('더 새 버전 앱에서 저장된 데이터예요. 읽기 전용으로 열었어요'), 0);
+  if (db.settings.quotes.enabled && db.settings.quotes.auto && !S.readOnly) setTimeout(() => refreshQuotes(true), 300);
+  $('#lockScreen').hidden = true; $('#app').hidden = false;
+  autoSnapshot();
+  resetIdle();
+  render();
+  odSet(OD.status); if (odOn()) setTimeout(() => odSync(), 600); else if (odState().linked) odSet('login', OD.loginErr || '원드라이브 연결이 만료됐어요. 동기화·설정에서 다시 연결해 주세요');
+}
+function lockNow() {
+  flush().then(() => {
+    Object.assign(S, { key: null, salt: null, pw: null, db: null, readOnly: false });
+    $('#view').innerHTML = ''; closeModal();
+    renderLock();
+  });
+}
+let idleTimer = null;
+function resetIdle() {
+  clearTimeout(idleTimer);
+  if (!S.key) return;
+  const m = num(S.db.settings.autoLock);
+  if (m > 0) idleTimer = setTimeout(() => { lockNow(); toast('자동 잠금되었어요'); }, m * 60000);
+}
+['click', 'keydown', 'touchstart', 'scroll'].forEach(ev => document.addEventListener(ev, resetIdle, { passive: true }));
+
+/* ---------- 계산 ---------- */
+function fxRate(cur) { return !cur || cur === 'KRW' ? 1 : num((S.db.settings.fxRates || {})[cur]) || 0; }
+function hValue(h) { return num(h.qty) * num(h.price) * fxRate(h.cur); }
+function hCost(h) { return num(h.qty) * num(h.avg) * fxRate(h.cur); }
+function accValue(a) { return num(a.balance) * fxRate(a.cur); }
+function fmtCur(v, cur) { return `<span class="money">${CUR_SYM[cur] || ''}${num(v).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}</span>`; }
+function accAmt(a) { return !a.cur || a.cur === 'KRW' ? won(num(a.balance)) : `${fmtCur(a.balance, a.cur)}<div class="muted">≈ ${wonShort(accValue(a))}</div>`; }
+function ago(t) { if (!t) return ''; const m = Math.round((now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.round(m / 60) + '시간 전' : Math.round(m / 1440) + '일 전'; }
+function exposure() { // 포트폴리오 통화별 노출 (종목 + 포트폴리오 포함 계좌)
+  const by = {};
+  live('holdings').forEach(h => { const c = h.cur || 'KRW'; by[c] = (by[c] || 0) + hValue(h); });
+  live('accounts').filter(a => a.inPortfolio).forEach(a => { const c = a.cur || 'KRW'; by[c] = (by[c] || 0) + accValue(a); });
+  return by;
+}
+function totals() {
+  const acc = sum(live('accounts'), accValue);
+  const inv = sum(live('holdings'), hValue);
+  const oth = sum(live('assets'), a => num(a.value));
+  const debt = sum(live('debts'), d => num(d.balance));
+  return { acc, inv, oth, debt, assets: acc + inv + oth, net: acc + inv + oth - debt };
+}
+function monthTx(ym) { return live('tx').filter(t => (t.date || '').startsWith(ym)); }
+function monthSummary(ym) {
+  const t = monthTx(ym);
+  const inc = sum(t.filter(x => x.type === '수입'), x => num(x.amount));
+  const exp = sum(t.filter(x => x.type === '지출'), x => num(x.amount));
+  return { inc, exp, net: inc - exp, rate: inc > 0 ? (inc - exp) / inc * 100 : 0 };
+}
+function cardSpend(cardId, ym) { return sum(monthTx(ym).filter(t => t.type === '지출' && t.method === 'card:' + cardId), t => num(t.amount)); }
+function allocation() {
+  const by = {}; CLS.forEach(c => by[c] = 0);
+  live('holdings').forEach(h => { by[h.cls || '기타'] = (by[h.cls] || 0) + hValue(h); });
+  live('accounts').filter(a => a.inPortfolio).forEach(a => { const c = a.pcls || '현금성'; by[c] = (by[c] || 0) + accValue(a); });
+  const total = sum(Object.values(by));
+  return { by, total };
+}
+function nextDue(s) {
+  // 정기결제 다음 결제일: 지난 날짜면 주기만큼 앞으로
+  let d = s.nextDate || today();
+  let guard = 0;
+  while (d < today() && guard++ < 500) {
+    const dt = new Date(d + 'T00:00:00');
+    if (s.cycle === '연') dt.setFullYear(dt.getFullYear() + 1); else dt.setMonth(dt.getMonth() + 1);
+    d = ymd(dt);
+  }
+  return d;
+}
+function monthlyEq(s) { return s.cycle === '연' ? num(s.amount) / 12 : num(s.amount); }
+function methodLabel(m) {
+  if (!m) return '';
+  const [k, id] = m.split(':');
+  const r = byId(k === 'card' ? 'cards' : 'accounts', id);
+  return r ? (k === 'card' ? '💳 ' : '🏦 ') + r.name : '';
+}
+function methodOptions(withEmpty = true) {
+  const o = withEmpty ? [['', '선택 안 함']] : [];
+  live('cards').forEach(c => o.push(['card:' + c.id, '💳 ' + c.name]));
+  live('accounts').forEach(a => o.push(['acc:' + a.id, '🏦 ' + a.name]));
+  return o;
+}
+function accountOptions() { return [['', '없음']].concat(live('accounts').map(a => [a.id, a.name])); }
+
+// 대출 상환 시뮬레이션 (월 단위)
+function amortize(balance, ratePct, payment) {
+  const r = ratePct / 100 / 12; let b = balance, months = 0, interest = 0;
+  if (payment <= b * r) return { months: Infinity, interest: Infinity };
+  while (b > 0.5 && months < 1200) { const i = b * r; interest += i; b = b + i - payment; months++; }
+  return { months, interest };
+}
+function annuityPayment(balance, ratePct, n) { const r = ratePct / 100 / 12; if (n <= 0) return balance; return r === 0 ? balance / n : balance * r / (1 - Math.pow(1 + r, -n)); }
+function monthsLeft(end) { if (!end) return 0; const a = new Date(), b = new Date(end + 'T00:00:00'); return Math.max(0, (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth()); }
+function debtPayment(d) {
+  if (num(d.monthlyPay) > 0) return num(d.monthlyPay);
+  const n = monthsLeft(d.endDate), bal = num(d.balance), r = num(d.rate);
+  if (d.method === '만기일시') return bal * r / 100 / 12;
+  if (d.method === '원금균등') return n ? bal / n + bal * r / 100 / 12 : bal;
+  return annuityPayment(bal, r, n);
+}
+function fvMonths(cur, target, monthly, ratePct) {
+  const r = ratePct / 100 / 12; let v = cur, m = 0;
+  if (v >= target) return 0;
+  while (v < target && m < 1200) { v = v * (1 + r) + monthly; m++; }
+  return m >= 1200 ? Infinity : m;
+}
+
+/* ---------- 스냅샷 ---------- */
+function snapshotNow() {
+  const t = totals(), ym = thisMonth();
+  const ex = S.db.snaps.find(s => s.id === ym);
+  upsert('snaps', Object.assign({}, ex, { id: ym, month: ym, net: t.net, assets: t.assets, debt: t.debt, acc: t.acc, inv: t.inv, oth: t.oth }));
+}
+function autoSnapshot() { // 매월 첫 잠금 해제 시 자동 기록
+  if (!S.db.snaps.some(s => s.id === thisMonth() && !s.deleted)) snapshotNow();
+}
+
+/* ---------- 차트 (외부 라이브러리 없음) ---------- */
+function donut(items, size = 150) {
+  const total = sum(items, i => Math.max(0, i.v));
+  const r = 54, c = 2 * Math.PI * r; let off = 0;
+  let segs = '';
+  if (total <= 0) segs = `<circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--line)" stroke-width="22"/>`;
+  else items.forEach(it => {
+    if (it.v <= 0) return;
+    const len = it.v / total * c;
+    segs += `<circle cx="75" cy="75" r="${r}" fill="none" stroke="${it.color}" stroke-width="22" stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-off}" transform="rotate(-90 75 75)"/>`;
+    off += len;
+  });
+  const legend = items.filter(i => i.v > 0).map(i => `<span><i style="background:${i.color}"></i>${esc(i.label)} ${total ? pct(i.v / total * 100, 0) : ''}</span>`).join('');
+  return `<div class="chartwrap"><svg viewBox="0 0 150 150" width="${size}" height="${size}" style="flex:none">${segs}</svg><div class="legend" style="flex:1;min-width:140px">${legend || '<span class="muted">데이터 없음</span>'}</div></div>`;
+}
+function lineChart(points, h = 160) {
+  if (points.length < 2) return '<div class="empty">스냅샷이 2개 이상 쌓이면 추이가 보여요</div>';
+  const W = 600, H = h, P = 28;
+  const vs = points.map(p => p.v), mn = Math.min(...vs), mx = Math.max(...vs), rg = mx - mn || 1;
+  const x = i => P + i * (W - 2 * P) / (points.length - 1), y = v => H - P - (v - mn) / rg * (H - 2 * P);
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  const area = d + ` L${x(points.length - 1)},${H - P} L${x(0)},${H - P} Z`;
+  const labels = points.map((p, i) => (points.length <= 8 || i % Math.ceil(points.length / 8) === 0 || i === points.length - 1) ? `<text x="${x(i)}" y="${H - 8}" font-size="11" text-anchor="middle" fill="var(--sub)">${esc(p.label)}</text>` : '').join('');
+  const last = points[points.length - 1];
+  return `<svg class="cc" viewBox="0 0 ${W} ${H}"><path d="${area}" fill="var(--blue)" opacity=".08"/><path d="${d}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="3" fill="var(--blue)"><title>${esc(p.label)}: ${Math.round(p.v).toLocaleString()}원</title></circle>`).join('')}<text x="${x(points.length - 1)}" y="${y(last.v) - 9}" font-size="12" text-anchor="end" fill="var(--text)" font-weight="700" class="money">${esc(fmtShortPlain(last.v))}</text>${labels}</svg>`;
+}
+function fmtShortPlain(n) { const a = Math.abs(n); const s = a >= 1e8 ? (a / 1e8).toFixed(2) + '억' : Math.round(a / 1e4).toLocaleString() + '만'; return (n < 0 ? '-' : '') + s; }
+function barChart(rows, h = 170) { // rows: {label, a, b}
+  const W = 600, H = h, P = 24, mx = Math.max(1, ...rows.map(r => Math.max(r.a, r.b)));
+  const bw = (W - 2 * P) / rows.length;
+  let s = '';
+  rows.forEach((r, i) => {
+    const x0 = P + i * bw, w = Math.min(22, bw / 3);
+    const ha = r.a / mx * (H - 2 * P - 6), hb = r.b / mx * (H - 2 * P - 6);
+    s += `<rect x="${x0 + bw / 2 - w - 2}" y="${H - P - ha}" width="${w}" height="${ha}" rx="4" fill="var(--blue)"><title>수입 ${Math.round(r.a).toLocaleString()}원</title></rect>`;
+    s += `<rect x="${x0 + bw / 2 + 2}" y="${H - P - hb}" width="${w}" height="${hb}" rx="4" fill="#8b95a1"><title>지출 ${Math.round(r.b).toLocaleString()}원</title></rect>`;
+    s += `<text x="${x0 + bw / 2}" y="${H - 6}" font-size="11" text-anchor="middle" fill="var(--sub)">${esc(r.label)}</text>`;
+  });
+  return `<svg class="cc" viewBox="0 0 ${W} ${H}">${s}</svg><div class="legend"><span><i style="background:var(--blue)"></i>수입</span><span><i style="background:#8b95a1"></i>지출</span></div>`;
+}
+function barCls(p) { return p >= 100 ? 'over' : p >= 80 ? 'warn' : ''; }
+function progress(p, cls) { return `<div class="bar ${cls || ''}"><i style="width:${Math.max(0, Math.min(100, p))}%"></i></div>`; }
+
+/* ---------- 탭 ---------- */
+const TABS = [
+  ['dash', '홈'], ['assets', '자산 현황'], ['accounts', '계좌·카드'], ['portfolio', '포트폴리오'], ['market', '시장 보고'], ['ledger', '가계부'],
+  ['debts', '대출·부채'], ['goals', '목표'], ['subs', '정기결제'], ['ins', '보험·연금'], ['settings', '동기화·설정']
+];
+function render() {
+  if (!S.db) return;
+  $('#tabs').innerHTML = TABS.map(([k, l]) => `<button class="${S.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}">${l}</button>`).join('');
+  document.body.classList.toggle('mask', S.mask);
+  const fn = VIEWS[S.tab] || VIEWS.dash;
+  $('#view').innerHTML = (S.readOnly ? '<div class="warnbox">이 데이터는 더 새 버전의 앱에서 저장됐어요. 손상을 막기 위해 읽기 전용으로 열었어요. 최신 앱 파일로 열어 주세요.</div>' : '') + fn();
+  const on = $('#tabs .on'); on && on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+}
+
+const VIEWS = {};
+
+/* ===== 홈(대시보드) ===== */
+VIEWS.dash = () => {
+  const t = totals(), ym = thisMonth(), ms = monthSummary(ym), st = S.db.settings;
+  const snaps = live('snaps').sort((a, b) => a.id < b.id ? -1 : 1);
+  const prev = snaps.filter(s => s.id < ym).pop();
+  const diff = prev ? t.net - prev.net : null;
+  const budgetLeft = num(st.monthlyBudget) - ms.exp;
+  const dayPct = new Date().getDate() / daysInMonth(ym) * 100;
+  // 알림
+  const alerts = [];
+  const al = allocation();
+  if (al.total > 0) CLS.forEach(c => { const cur = al.by[c] / al.total * 100, tg = num(st.targets[c]); if (Math.abs(cur - tg) >= num(st.rebalBand) && (tg > 0 || cur > 0)) alerts.push(`<span class="tag o">리밸런싱</span>${esc(c)} 비중 ${pct(cur)} (목표 ${pct(tg, 0)})`); });
+  live('cards').forEach(c => { if (num(c.minSpend) > 0) { const sp = cardSpend(c.id, ym); if (sp < num(c.minSpend)) alerts.push(`<span class="tag b">카드실적</span>${esc(c.name)} 이번 달 ${wonShort(num(c.minSpend) - sp)} 더 쓰면 실적 달성`); } });
+  Object.entries(st.budgets || {}).forEach(([cat, b]) => { const sp = sum(monthTx(ym).filter(x => x.type === '지출' && x.category === cat), x => num(x.amount)); if (num(b) > 0 && sp > num(b)) alerts.push(`<span class="tag r">예산초과</span>${esc(cat)} ${wonShort(sp - num(b))} 초과`); });
+  const up = upcoming(30);
+  return `
+  <div class="grid">
+    <div class="card hero">
+      <div class="muted">순자산</div>
+      <div class="big">${won(t.net)}</div>
+      ${diff !== null ? `<div class="${diff >= 0 ? 'pos' : 'neg'}" style="font-weight:600">${prev.id.replace('-', '년 ')}월 대비 ${diff >= 0 ? '▲' : '▼'} ${wonShort(Math.abs(diff))}</div>` : '<div class="muted">지난달 스냅샷이 쌓이면 증감이 표시돼요</div>'}
+      <div class="flex" style="margin-top:14px">
+        <div class="sp"><div class="muted">총자산</div><b>${wonShort(t.assets)}</b></div>
+        <div class="sp"><div class="muted">부채</div><b>${wonShort(t.debt)}</b></div>
+      </div>
+      <div style="margin-top:14px">${donut([{ label: '계좌', v: t.acc, color: PALETTE[0] }, { label: '투자', v: t.inv, color: PALETTE[1] }, { label: '기타자산', v: t.oth, color: PALETTE[3] }], 120)}</div>
+    </div>
+    <div class="card">
+      <h2>이번 달 돈 흐름<span class="sp"></span><button class="sm" data-act="tab" data-v="ledger">가계부</button></h2>
+      <div class="grid k4">
+        <div class="kpi"><div class="muted">수입</div><div class="v inc">${wonShort(ms.inc)}</div></div>
+        <div class="kpi"><div class="muted">지출</div><div class="v">${wonShort(ms.exp)}</div></div>
+        <div class="kpi"><div class="muted">저축률</div><div class="v">${pct(ms.rate, 0)}</div></div>
+      </div>
+      <div style="margin-top:14px" class="muted">월 예산 ${wonShort(num(st.monthlyBudget))} 중 ${budgetLeft >= 0 ? wonShort(budgetLeft) + ' 남음' : wonShort(-budgetLeft) + ' 초과'}</div>
+      ${progress(num(st.monthlyBudget) ? ms.exp / num(st.monthlyBudget) * 100 : 0, barCls(num(st.monthlyBudget) ? ms.exp / num(st.monthlyBudget) * 100 : 0))}
+      <div class="muted" style="margin-top:4px;font-size:12px">이번 달 ${pct(dayPct, 0)} 지남</div>
+      <div style="margin-top:14px">${lineChart(snaps.slice(-12).map(s => ({ label: s.id.slice(2).replace('-', '.'), v: num(s.net) })), 130)}</div>
+    </div>
+  </div>
+  <div class="grid" style="margin-top:12px">
+    <div class="card"><h2>확인할 것</h2>${alerts.length ? alerts.map(a => `<div class="row"><div class="grow" style="font-size:14px">${a}</div></div>`).join('') : '<div class="empty">지금은 챙길 알림이 없어요 👍</div>'}</div>
+    <div class="card"><h2>다가오는 일정 <span class="muted">30일</span></h2>${up.length ? up.slice(0, 8).map(u => `<div class="row"><div class="ico">${u.icon}</div><div class="grow"><div class="t">${esc(u.title)}</div><div class="muted">${esc(u.date)} · ${esc(u.kind)}</div></div><div class="amt">${u.amount ? wonShort(u.amount) : ''}<div class="muted">${dday(u.date)}</div></div></div>`).join('') : '<div class="empty">30일 안에 예정된 결제·만기가 없어요</div>'}</div>
+  </div>`;
+};
+function upcoming(days) {
+  const out = [], lim = ymd(new Date(Date.now() + days * 86400000)), td0 = today();
+  live('subs').forEach(s => { const d = nextDue(s); if (d <= lim) out.push({ date: d, title: s.name, kind: '정기결제', amount: num(s.amount), icon: '🔁' }); });
+  live('accounts').forEach(a => { if (a.maturity && a.maturity >= td0 && a.maturity <= lim) out.push({ date: a.maturity, title: a.name + ' 만기', kind: a.type, amount: accValue(a), icon: '🏦' }); });
+  live('ins').forEach(i => { if (i.end && i.end >= td0 && i.end <= lim) out.push({ date: i.end, title: i.name + ' 만기', kind: '보험', icon: '🛡' }); });
+  live('debts').forEach(d => { const pd = num(d.payDay); if (pd) { const dt = new Date(); let c = new Date(dt.getFullYear(), dt.getMonth(), pd); if (ymd(c) < td0) c = new Date(dt.getFullYear(), dt.getMonth() + 1, pd); if (ymd(c) <= lim) out.push({ date: ymd(c), title: d.name + ' 상환', kind: '대출', amount: debtPayment(d), icon: '🏛' }); } });
+  live('cards').forEach(c => {
+    const pd = num(c.payDay); if (pd) { const dt = new Date(); let x = new Date(dt.getFullYear(), dt.getMonth(), pd); if (ymd(x) < td0) x = new Date(dt.getFullYear(), dt.getMonth() + 1, pd); if (ymd(x) <= lim) out.push({ date: ymd(x), title: c.name + ' 결제일', kind: '카드', amount: cardSpend(c.id, monthAdd(thisMonth(), -1)), icon: '💳' }); }
+    const fm = num(c.feeMonth); if (fm && num(c.annualFee)) { const dt = new Date(); let y = dt.getFullYear(); let x = new Date(y, fm - 1, pd || 1); if (ymd(x) < td0) x = new Date(y + 1, fm - 1, pd || 1); if (ymd(x) <= lim) out.push({ date: ymd(x), title: c.name + ' 연회비', kind: '카드', amount: num(c.annualFee), icon: '💳' }); }
+  });
+  return out.sort((a, b) => a.date < b.date ? -1 : 1);
+}
+
+/* ===== 자산 현황 ===== */
+VIEWS.assets = () => {
+  const t = totals();
+  const snaps = live('snaps').sort((a, b) => a.id < b.id ? -1 : 1);
+  const accByType = {}; live('accounts').forEach(a => { accByType[a.type || '기타'] = (accByType[a.type || '기타'] || 0) + accValue(a); });
+  const othByCat = {}; live('assets').forEach(a => { othByCat[a.category || '기타'] = (othByCat[a.category || '기타'] || 0) + num(a.value); });
+  const comp = [];
+  Object.entries(accByType).forEach(([k, v]) => comp.push({ label: '계좌·' + k, v }));
+  if (t.inv) comp.push({ label: '투자자산', v: t.inv });
+  Object.entries(othByCat).forEach(([k, v]) => comp.push({ label: k, v }));
+  comp.forEach((c, i) => c.color = PALETTE[i % PALETTE.length]);
+  return `
+  <div class="card hero">
+    <div class="flex"><div class="sp"><div class="muted">순자산</div><div class="big">${won(t.net)}</div></div><div class="flex">${quoteBtn()}<button data-act="snapshot">📸 스냅샷 저장</button></div></div>
+    <div class="grid k4" style="margin-top:10px">
+      <div class="kpi"><div class="muted">계좌</div><div class="v">${wonShort(t.acc)}</div></div>
+      <div class="kpi"><div class="muted">투자</div><div class="v">${wonShort(t.inv)}</div></div>
+      <div class="kpi"><div class="muted">기타 자산</div><div class="v">${wonShort(t.oth)}</div></div>
+      <div class="kpi"><div class="muted">부채</div><div class="v">${wonShort(t.debt)}</div></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card"><h2>자산 구성</h2>${donut(comp)}</div>
+    <div class="card"><h2>순자산 추이</h2>${lineChart(snaps.map(s => ({ label: s.id.slice(2).replace('-', '.'), v: num(s.net) })))}
+      <div class="muted" style="margin-top:6px">매달 처음 잠금을 풀 때 자동으로 기록돼요. 이번 달 기록은 버튼으로 다시 갱신할 수 있어요.</div></div>
+  </div>
+  <div class="grid" style="margin-top:12px">
+    <div class="card"><h2>기타 자산 <span class="muted">부동산·차량·보증금 등</span><span class="sp"></span><button class="sm" data-act="add" data-c="assets">+ 추가</button></h2>
+      ${live('assets').map(a => `<div class="row click" data-act="edit" data-c="assets" data-id="${a.id}"><div class="ico">${{ '부동산': '🏠', '자동차': '🚗', '보증금': '🔑', '연금·퇴직금': '👵', '현금': '💵', '귀금속': '💍' }[a.category] || '📦'}</div><div class="grow"><div class="t">${esc(a.name)}</div><div class="muted">${esc(a.category)}${a.memo ? ' · ' + esc(a.memo) : ''}</div></div><div class="amt">${wonShort(num(a.value))}</div></div>`).join('') || '<div class="empty">계좌·투자 외의 자산을 등록해 보세요</div>'}
+    </div>
+    <div class="card"><h2>월별 기록</h2><div class="tbl"><table><tr><th>월</th><th>총자산</th><th>부채</th><th>순자산</th><th>증감</th></tr>
+      ${snaps.slice().reverse().map((s, i, arr) => { const p = arr[i + 1]; const d = p ? num(s.net) - num(p.net) : 0; return `<tr><td>${esc(s.id)}</td><td>${wonShort(num(s.assets))}</td><td>${wonShort(num(s.debt))}</td><td><b>${wonShort(num(s.net))}</b></td><td class="${d >= 0 ? 'pos' : 'neg'}">${p ? (d >= 0 ? '+' : '') + fmtShortPlain(d) : '-'}</td></tr>`; }).join('') || '<tr><td colspan="5" class="empty">기록 없음</td></tr>'}
+    </table></div></div>
+  </div>`;
+};
+
+/* ===== 계좌·카드 ===== */
+VIEWS.accounts = () => {
+  const sub = S.sub.accounts || 'acc';
+  const head = `<div class="flex" style="margin-bottom:12px"><div class="seg"><button class="${sub === 'acc' ? 'on' : ''}" data-act="sub" data-k="accounts" data-v="acc">계좌</button><button class="${sub === 'card' ? 'on' : ''}" data-act="sub" data-k="accounts" data-v="card">카드</button></div><span class="sp"></span><button class="primary sm" data-act="add" data-c="${sub === 'acc' ? 'accounts' : 'cards'}">+ ${sub === 'acc' ? '계좌' : '카드'} 추가</button></div>`;
+  if (sub === 'acc') {
+    const accs = live('accounts');
+    const groups = ACC_TYPES.map(tp => [tp, accs.filter(a => (a.type || '기타') === tp)]).filter(g => g[1].length);
+    return head + `<div class="card hero"><div class="muted">계좌 잔액 합계</div><div class="big">${won(sum(accs, accValue))}</div><div class="muted">${accs.length}개 계좌</div></div>` +
+      (groups.map(([tp, list]) => `<div class="card"><h2>${esc(tp)}<span class="sp"></span><span class="muted">${wonShort(sum(list, accValue))}</span></h2>${list.map(a => `
+        <div class="row"><div class="ico">🏦</div>
+          <div class="grow click" data-act="edit" data-c="accounts" data-id="${a.id}"><div class="t">${esc(a.name)}</div>
+            <div class="muted">${esc(a.bank)} <span class="money">${esc(a.number)}</span></div>
+            <div style="margin-top:3px">${a.purpose ? `<span class="tag b">${esc(a.purpose)}</span>` : ''}${a.cur && a.cur !== 'KRW' ? `<span class="tag o">${esc(a.cur)}</span>` : ''}${a.inPortfolio ? '<span class="tag g">포트폴리오</span>' : ''}${num(a.rate) ? `<span class="tag">연 ${esc(a.rate)}%</span>` : ''}${a.maturity ? `<span class="tag ${daysBetween(today(), a.maturity) <= 30 ? 'o' : ''}">만기 ${esc(a.maturity)} ${dday(a.maturity)}</span>` : ''}</div></div>
+          <div class="amt">${accAmt(a)}<div>${a.number ? `<button class="ghost sm" data-act="copy" data-v="${esc(a.bank + ' ' + a.number)}">번호 복사</button>` : ''}</div></div>
+        </div>`).join('')}</div>`).join('') || '<div class="card empty">첫 계좌를 추가해 보세요</div>');
+  }
+  // 카드
+  const ym = thisMonth(), pm = monthAdd(ym, -1), q = S.benefitQ.trim().toLowerCase();
+  const cards = live('cards');
+  const hits = q ? cards.flatMap(c => (c.benefits || '').split('\n').filter(l => l.toLowerCase().includes(q)).map(l => ({ c, l }))) : [];
+  const hl = l => q ? esc(l).replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), m => `<mark>${m}</mark>`) : esc(l);
+  return head + `
+  <div class="card"><h2>🔎 어디서 쓰면 이득일까?</h2>
+    <input id="benefitQ" placeholder="가맹점·업종 검색 (예: 스타벅스, 주유, 넷플릭스)" value="${esc(S.benefitQ)}">
+    ${q ? (hits.length ? hits.map(h => `<div class="row"><div class="ico">💳</div><div class="grow"><div class="t">${esc(h.c.name)}</div><div class="muted">${hl(h.l)}</div></div>${num(h.c.minSpend) && cardSpend(h.c.id, pm) < num(h.c.minSpend) ? '<span class="tag r">전월실적 미달</span>' : '<span class="tag g">혜택 적용</span>'}</div>`).join('') : '<div class="empty">해당 혜택이 있는 카드가 없어요</div>') : '<div class="muted" style="margin-top:8px">카드 혜택에 적어둔 내용에서 찾아 드려요. 전월 실적 충족 여부도 함께 보여 줘요.</div>'}
+  </div>
+  <div class="grid">${cards.map(c => {
+    const sp = cardSpend(c.id, ym), psp = cardSpend(c.id, pm), ms = num(c.minSpend), p = ms ? sp / ms * 100 : 0;
+    const linked = byId('accounts', c.linkedAccount);
+    return `<div class="card">
+      <div class="creditcard ${c.kind === '체크' ? 'chk' : ''} click" data-act="edit" data-c="cards" data-id="${c.id}"><div class="n">${esc(c.issuer)} · ${esc(c.kind || '신용')}</div><div class="t">${esc(c.name)}</div><div class="n">•••• ${esc(c.last4 || '')} ${c.expiry ? ' · ' + esc(c.expiry) : ''}</div></div>
+      ${ms ? `<div class="flex"><span class="muted sp">이번 달 실적</span><b>${wonShort(sp)} / ${wonShort(ms)}</b></div>${progress(p, p >= 100 ? 'ok' : '')}
+      <div class="muted" style="margin-top:4px">${p >= 100 ? '이번 달 실적 달성 ✅' : `${wonShort(ms - sp)} 남음`} · 지난달 ${wonShort(psp)} ${psp >= ms ? '<span class="tag g">이번 달 혜택 적용</span>' : '<span class="tag r">이번 달 혜택 미적용</span>'}</div>` : `<div class="muted">이번 달 사용 ${wonShort(sp)}</div>`}
+      <div style="margin-top:10px">${(c.benefits || '').split('\n').filter(Boolean).map(l => `<div class="benefit">✓ ${esc(l)}</div>`).join('') || '<div class="muted">혜택을 등록해 보세요</div>'}</div>
+      <div class="muted" style="margin-top:10px">${num(c.payDay) ? `결제일 매월 ${esc(c.payDay)}일` : ''}${linked ? ` · 출금 ${esc(linked.name)}` : ''}${num(c.annualFee) ? ` · 연회비 ${wonShort(num(c.annualFee))}${num(c.feeMonth) ? ` (${esc(c.feeMonth)}월)` : ''}` : ''}</div>
+    </div>`;
+  }).join('') || '<div class="card empty">카드를 추가하고 혜택·전월실적을 관리해 보세요</div>'}</div>`;
+};
+
+/* ===== 포트폴리오 ===== */
+VIEWS.portfolio = () => {
+  const st = S.db.settings, al = allocation(), hs = live('holdings');
+  const cost = sum(hs, hCost), hv = sum(hs, hValue), pl = hv - cost;
+  const ex = exposure(), exT = sum(Object.values(ex));
+  const extra = num(S.sub.extra);
+  const mode = S.sub.rebalMode || 'buy';
+  const T2 = al.total + extra;
+  const rows = CLS.map((c, i) => {
+    const cur = al.by[c] || 0, tg = num(st.targets[c]), want = T2 * tg / 100;
+    return { c, i, cur, curP: al.total ? cur / al.total * 100 : 0, tg, want, diff: want - cur };
+  });
+  if (mode === 'buy') { // 매도 없이 추가 투자금만으로 맞추기
+    const need = rows.map(r => Math.max(0, r.diff)), sn = sum(need);
+    rows.forEach((r, k) => r.trade = sn > 0 ? extra * need[k] / sn : 0);
+  } else rows.forEach(r => r.trade = r.diff);
+  const tgSum = sum(CLS, c => num(st.targets[c]));
+  return `
+  <div class="grid">
+    <div class="card hero"><div class="flex"><div class="muted sp">포트폴리오 총액</div>${quoteBtn()}</div><div class="big">${won(al.total)}</div>
+      <div class="${pl >= 0 ? 'pos' : 'neg'}" style="font-weight:600">종목 평가손익 ${pl >= 0 ? '+' : ''}${fmtShortPlain(pl)}원 (${pct(cost ? pl / cost * 100 : 0, 2)})</div>
+      <div class="muted" style="margin-top:6px">종목 ${wonShort(hv)} (원금 ${wonShort(cost)})${al.total - hv > 0 ? ` · 포함 계좌 ${wonShort(al.total - hv)}` : ''}</div>
+      <div class="muted" style="margin-top:4px">환율 1 USD = <b>${num(st.fxRates.USD).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}원</b> ${st.fxAt ? `· ${esc(st.fxSrc)} ${ago(st.fxAt)}` : '· 직접 입력값'} <button class="ghost sm" data-act="editFx">변경</button></div>
+    </div>
+    <div class="card"><h2>현재 비중 vs 목표</h2>
+      <div class="flex" style="align-items:flex-start;gap:20px">
+        <div><div class="muted" style="text-align:center">현재</div>${donut(CLS.map((c, i) => ({ label: c, v: al.by[c] || 0, color: CLS_COLOR[i] })), 110).replace(/<div class="legend[\s\S]*<\/div><\/div>$/, '</div>')}</div>
+        <div><div class="muted" style="text-align:center">목표</div>${donut(CLS.map((c, i) => ({ label: c, v: num(st.targets[c]), color: CLS_COLOR[i] })), 110).replace(/<div class="legend[\s\S]*<\/div><\/div>$/, '</div>')}</div>
+      </div>
+      <div class="legend">${CLS.map((c, i) => `<span><i style="background:${CLS_COLOR[i]}"></i>${c}</span>`).join('')}</div>
+    </div>
+  </div>
+  ${holdingsHeatmaps()}
+  ${dollarCard(ex, exT)}
+  <div class="card" style="margin-top:12px"><h2>리밸런싱 계산기<span class="sp"></span><button class="sm" data-act="editTargets">목표 비중 설정</button></h2>
+    ${tgSum !== 100 ? `<div class="warnbox">목표 비중 합계가 ${tgSum}%예요. 100%로 맞춰 주세요.</div>` : ''}
+    <div class="flex">
+      <div class="seg"><button class="${mode === 'buy' ? 'on' : ''}" data-act="sub" data-k="rebalMode" data-v="buy">추가 매수만</button><button class="${mode === 'full' ? 'on' : ''}" data-act="sub" data-k="rebalMode" data-v="full">매도 포함</button></div>
+      <div style="flex:1;min-width:180px"><input id="extraIn" inputmode="numeric" placeholder="추가 투자금 (원)" value="${extra ? extra : ''}"></div>
+    </div>
+    <div class="tbl" style="margin-top:10px"><table>
+      <tr><th>자산군</th><th>현재</th><th>현재 비중</th><th>목표</th><th>차이</th><th>매매</th></tr>
+      ${rows.filter(r => r.cur || r.tg).map(r => `<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${CLS_COLOR[r.i]};margin-right:6px"></i>${r.c}</td><td>${wonShort(r.cur)}</td><td>${pct(r.curP)}</td><td>${pct(r.tg, 0)}</td><td class="${Math.abs(r.curP - r.tg) >= num(st.rebalBand) ? 'pos' : ''}">${(r.curP - r.tg >= 0 ? '+' : '')}${(r.curP - r.tg).toFixed(1)}%p</td><td><b class="${r.trade >= 0 ? 'pos' : 'neg'}">${Math.abs(r.trade) < 1 ? '-' : (r.trade > 0 ? '매수 ' : '매도 ') + fmtShortPlain(Math.abs(r.trade)) + '원'}</b></td></tr>`).join('')}
+    </table></div>
+    <div class="muted" style="margin-top:6px">비중 차이가 ±${esc(st.rebalBand)}%p를 넘으면 홈에서 알려 드려요. (설정에서 변경)</div>
+  </div>
+  <div class="card"><h2>보유 종목<span class="sp"></span><button class="primary sm" data-act="add" data-c="holdings">+ 종목 추가</button></h2>
+    ${hs.length ? `<div class="tbl"><table><tr><th>종목</th><th>자산군</th><th>수량</th><th>평단</th><th>현재가</th><th>평가금액</th><th>수익률</th></tr>
+    ${hs.sort((a, b) => hValue(b) - hValue(a)).map(h => { const v = hValue(h), c = hCost(h), r = c ? (v - c) / c * 100 : 0; const acc = byId('accounts', h.account); return `<tr class="click" data-act="edit" data-c="holdings" data-id="${h.id}" style="cursor:pointer"><td><b>${esc(h.name)}</b><div class="muted">${esc(h.ticker || '')}${acc ? ' · ' + esc(acc.name) : ''}</div></td><td>${esc(h.cls)}</td><td>${esc(h.qty)}</td><td><span class="money">${num(h.avg).toLocaleString()}${h.cur === 'USD' ? '$' : ''}</span></td><td><span class="money">${num(h.price).toLocaleString()}${h.cur === 'USD' ? '$' : ''}</span><div class="muted" style="font-size:11px">${h.priceMode === 'manual' ? '직접 입력' : h.priceAt ? esc(h.priceSrc || '') + ' ' + ago(h.priceAt) : '미연동'}</div></td><td>${wonShort(v)}</td><td class="${r >= 0 ? 'pos' : 'neg'}">${pct(r, 2)}</td></tr>`; }).join('')}</table></div>
+    <div class="muted" style="margin-top:6px">시세 연동을 켜면 국내는 6자리 종목코드, 해외는 티커(VOO), 코인은 심볼(BTC)로 현재가를 받아와요. 연동이 꺼져 있거나 인터넷이 없으면 마지막 가격으로 계산해요.</div>` : '<div class="empty">보유 종목을 추가하면 비중과 리밸런싱이 계산돼요</div>'}
+  </div>`;
+};
+
+function quoteBtn() {
+  const q = S.db.settings.quotes;
+  if (!q.enabled) return '<button class="sm" data-act="tab" data-v="settings" title="설정에서 시세 연동 켜기">시세 연동 꺼짐</button>';
+  return `<button class="sm" data-act="refreshQuotes" ${S.quoting ? 'disabled' : ''}>${S.quoting ? '불러오는 중…' : '🔄 시세 업데이트'}</button>`;
+}
+function dollarCard(ex, exT) {
+  const usdH = live('holdings').filter(h => h.cur === 'USD').map(h => ({ name: h.name, sub: `${h.ticker || ''} · ${num(h.qty)}주`, usd: num(h.qty) * num(h.price), act: `data-act="edit" data-c="holdings" data-id="${h.id}"` }));
+  const usdA = live('accounts').filter(a => a.cur === 'USD').map(a => ({ name: a.name, sub: `${a.bank || ''} · ${a.type}${a.inPortfolio ? '' : ' · 포트폴리오 제외'}`, usd: num(a.balance), act: `data-act="edit" data-c="accounts" data-id="${a.id}"` }));
+  const items = usdH.concat(usdA), totUsd = sum(items, i => i.usd), fx = fxRate('USD');
+  const tAssets = totals().assets;
+  const exItems = Object.entries(ex).filter(([, v]) => v > 0).map(([c, v], i) => ({ label: c, v, color: ['#3182f6', '#16a34a', '#f5b100', '#7c5cff'][CURS.indexOf(c)] || PALETTE[i] }));
+  return `<div class="grid" style="margin-top:12px">
+    <div class="card"><h2>💵 달러 자산<span class="sp"></span><span class="muted">${fmtCur(totUsd, 'USD')}</span></h2>
+      <div class="flex"><div class="sp"><div class="muted">원화 환산</div><b style="font-size:20px">${won(totUsd * fx)}</b></div><div style="text-align:right"><div class="muted">총자산 중</div><b>${pct(tAssets ? totUsd * fx / tAssets * 100 : 0)}</b></div></div>
+      <div class="hint">환율이 10원 오르면 원화 환산액이 약 ${wonShort(totUsd * 10)} 늘어나요.</div>
+      ${items.map(i => `<div class="row click" ${i.act}><div class="ico">💵</div><div class="grow"><div class="t">${esc(i.name)}</div><div class="muted">${esc(i.sub)}</div></div><div class="amt">${fmtCur(i.usd, 'USD')}<div class="muted">≈ ${wonShort(i.usd * fx)}</div></div></div>`).join('') || '<div class="empty">달러 종목이나 외화(USD) 계좌를 등록하면 여기에 모여요</div>'}
+    </div>
+    <div class="card"><h2>통화별 노출</h2>${donut(exItems, 120)}
+      <div class="muted" style="margin-top:8px">종목과 "포트폴리오에 포함"으로 표시한 계좌 기준이에요.</div></div>
+  </div>`;
+}
+
+/* ===== 시장 보고 ===== */
+// 주요 미국 경제지표 발표일 (BLS·연준 공식 일정, 미 동부시간 기준). 일정이 바뀌면 이 표만 고치면 됨
+const ECON_EVENTS = [].concat(
+  [['2027-01-08', '2026-12'], ['2027-02-05', '2027-01'], ['2027-03-05', '2027-02'], ['2027-04-02', '2027-03'], ['2027-05-07', '2027-04'], ['2027-06-04', '2027-05'], ['2027-07-02', '2027-06'], ['2027-08-06', '2027-07'], ['2027-09-03', '2027-08'], ['2027-10-08', '2027-09'], ['2027-11-05', '2027-10'], ['2027-12-03', '2027-11']].map(([d, ref]) => ({ d, ref, k: 'jobs', t: '830' })),
+  [['2027-01-13', '2026-12'], ['2027-02-11', '2027-01'], ['2027-03-10', '2027-02'], ['2027-04-13', '2027-03'], ['2027-05-12', '2027-04'], ['2027-06-10', '2027-05'], ['2027-07-14', '2027-06'], ['2027-08-11', '2027-07'], ['2027-09-14', '2027-08'], ['2027-10-14', '2027-09'], ['2027-11-10', '2027-10'], ['2027-12-10', '2027-11']].map(([d, ref]) => ({ d, ref, k: 'cpi', t: '830' })),
+  [['2027-01-14', '2026-12'], ['2027-02-12', '2027-01'], ['2027-03-12', '2027-02'], ['2027-04-14', '2027-03'], ['2027-05-13', '2027-04'], ['2027-06-11', '2027-05'], ['2027-07-15', '2027-06'], ['2027-08-10', '2027-07'], ['2027-09-10', '2027-08'], ['2027-10-15', '2027-09'], ['2027-11-12', '2027-10'], ['2027-12-15', '2027-11']].map(([d, ref]) => ({ d, ref, k: 'ppi', t: '830' })),
+  ['2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-10-27', '2027-11-17'].map(d => ({ d, k: 'fomc', t: '1400' }))
+);
+const ECON_NAME = { jobs: '미국 고용보고서', cpi: '미국 소비자물가(CPI)', ppi: '미국 생산자물가(PPI)', fomc: 'FOMC 금리 결정' };
+function usDST(ds) { const d = new Date(ds + 'T12:00:00'), y = d.getFullYear(); const mar = new Date(y, 2, 1), nov = new Date(y, 10, 1); const s = new Date(y, 2, 8 + (7 - mar.getDay()) % 7), e = new Date(y, 10, 1 + (7 - nov.getDay()) % 7); return d >= s && d < e; }
+function kstTime(ev) { const dst = usDST(ev.d); if (ev.t === '830') return dst ? '밤 9:30' : '밤 10:30'; return dst ? '다음날 새벽 3:00' : '다음날 새벽 4:00'; }
+function blsActual(k, ref) {
+  const B = (S.db.market || {}).bls || {}, prevM = monthAdd(ref, -1), yago = monthAdd(ref, -12);
+  const yoy = m => m && m[ref] && m[yago] ? (m[ref] / m[yago] - 1) * 100 : null;
+  if (k === 'cpi') { const a = yoy(B.cpi), c = yoy(B.core); return a == null ? null : `전년비 ${a.toFixed(1)}%${c != null ? ` · 근원 ${c.toFixed(1)}%` : ''}`; }
+  if (k === 'ppi') { const m = B.ppi; return m && m[ref] && m[prevM] ? `전월비 ${((m[ref] / m[prevM] - 1) * 100).toFixed(1)}%` : null; }
+  if (k === 'jobs') { const n = B.nfp, u = B.unemp; if (!n || n[ref] == null) return null; return `비농업 고용 ${n[prevM] != null ? (n[ref] - n[prevM] >= 0 ? '+' : '') + Math.round(n[ref] - n[prevM]) + '천명' : ''}${u && u[ref] != null ? ` · 실업률 ${u[ref]}%` : ''}`; }
+  return null;
+}
+function latestBLS() { // 가장 최근 발표된 값 (일정표가 시작되기 전 데이터도 보여주기 위함)
+  const B = (S.db.market || {}).bls || {}, last = m => m ? Object.keys(m).sort().pop() : null, out = [];
+  const lc = last(B.cpi); if (lc) out.push({ k: 'cpi', ref: lc });
+  const lp = last(B.ppi); if (lp) out.push({ k: 'ppi', ref: lp });
+  const ln = last(B.nfp); if (ln) out.push({ k: 'jobs', ref: ln });
+  return out;
+}
+/* ---------- 시장 지표 통계·해석 (모두 기기 안에서 계산, 외부 전송 없음) ---------- */
+const RANGES = [['1w', '1주', 0.25], ['1m', '1개월', 1], ['6m', '6개월', 6], ['1y', '1년', 12], ['5y', '5년', 60], ['10y', '10년', 120]];
+const mHist = k => { const M = S.db.market || {}; if (k === 'vix') return (M.vixHist && M.vixHist.length ? M.vixHist : M.vixyHist) || []; if (k === 'wti') { const H = M.hist || {}, r = H.wti || [], e = (H.wtiEst || []).filter(x => !r.length || x[0] > r[r.length - 1][0]); return e.length ? r.concat(e) : r; } return (M.hist || {})[k] || []; };
+const daysAgo = n => ymd(new Date(Date.now() - n * 86400000));
+const lastV = p => p && p.length ? p[p.length - 1][1] : null;
+const valAgo = (p, days) => { const lim = daysAgo(days), far = daysAgo(days + Math.max(10, days * 0.1)); let v = null; for (const x of p) { if (x[0] <= lim) v = x[0] >= far ? x[1] : null; else break; } return v; }; // 그 무렵 값이 없으면(데이터 공백) null
+const avgSince = (p, days) => { const lim = daysAgo(days), a = p.filter(x => x[0] >= lim).map(x => x[1]); return a.length ? sum(a) / a.length : null; };
+const pctCh = (a, b) => a != null && b ? (a / b - 1) * 100 : null;
+const rankIn = (p, days, v) => { const lim = daysAgo(days), a = p.filter(x => x[0] >= lim).map(x => x[1]); if (!a.length || v == null) return null; return a.filter(x => x <= v).length / a.length * 100; };
+const sgn = (v, d = 1, u = '%') => v == null ? '-' : (v >= 0 ? '+' : '') + v.toFixed(d) + u;
+const mI = k => ((S.db.market || {}).items || {})[k];
+const cur = (k, histKey) => { const it = mI(k); return it ? it.v : lastV(mHist(histKey || k)); };
+
+const INTERP = {
+  vix() { let it = mI('vix'); const p = mHist('vix'), rv = (S.db.market || {}).vixHist; if ((!it || it.proxy) && rv && rv.length) it = { v: lastV(rv) }; if (!it) return 'VIX는 S&P500 옵션으로 본 앞으로 30일의 예상 변동성이에요. 높을수록 시장이 불안하다는 뜻이에요.';
+    if (it.proxy) return `VIX 지수 대신 VIX 선물 ETF(VIXY) 등락으로 봤어요. 오늘 ${sgn(it.chg, 1)}로, ${it.chg > 3 ? '불안 심리가 커지는 쪽' : it.chg < -3 ? '불안이 잦아드는 쪽' : '큰 변화 없는 흐름'}이에요.`;
+    const v = it.v, a = avgSince(p, 30); let s = v >= 30 ? `${v.toFixed(1)}로 공포 구간이에요. 급락과 반등이 잦을 수 있어 분할매수·현금 비중을 점검할 때예요.` : v >= 20 ? `${v.toFixed(1)}로 경계 구간이에요. 뉴스에 시장이 예민하게 반응할 수 있어요.` : v >= 15 ? `${v.toFixed(1)}로 안정적인 편이에요.` : `${v.toFixed(1)}로 매우 낮아요. 시장이 낙관적이지만, 지나친 안심은 급변의 씨앗이 되기도 해요.`;
+    if (a && p.length > 5) s += ` 최근 한 달 평균(${a.toFixed(1)})보다 ${v > a ? '높아요' : '낮아요'}.`; return s; },
+  spread() { const p = mHist('spread'), v = lastV(p);
+    const base = '미 10년물 금리에서 2년물 금리를 뺀 값이에요. 보통은 오래 빌려줄수록 이자가 높아 플러스(+)인데, 마이너스(역전)가 되면 시장이 "앞으로 경기가 나빠져 금리를 내릴 것"이라고 본다는 뜻이라 경기침체 선행 신호로 자주 쓰여요.';
+    if (v == null) return base;
+    const m1 = valAgo(p, 30), p2 = p.filter(x => x[0] >= daysAgo(730)), min2y = p2.length ? Math.min(...p2.map(x => x[1])) : v;
+    let s = v < 0 ? `지금 ${sgn(v, 2, '%p')}로 역전 상태예요. 단기 금리가 장기보다 높다는 건 시장이 앞으로 금리 인하와 경기 둔화를 예상한다는 뜻이에요. 1980년 이후 미국 경기침체 앞에는 거의 매번 역전이 있었고, 보통 역전 뒤 6개월~2년 사이에 침체가 왔어요.`
+      : v < 0.5 ? `지금 ${sgn(v, 2, '%p')}로 플러스지만 폭이 좁은 평탄한 구조예요. 경기 기대가 크지 않거나, 막 역전에서 벗어나는 구간일 수 있어요.`
+      : `지금 ${sgn(v, 2, '%p')}로 정상적인 우상향 금리 구조예요. 시장이 앞으로의 성장과 물가를 무난하게 본다는 뜻이에요.`;
+    if (v >= 0 && min2y < 0) { const inv = p.filter(x => x[1] < 0), endInv = inv.length ? inv[inv.length - 1][0] : null; s += ` 최근 2년 안에 역전이 풀렸어요${endInv ? ` (마지막 역전 ${endInv})` : ''}. 역사적으로는 역전 자체보다 이 "역전 해소" 구간에서 실제 경기 둔화가 나타난 적이 많아 주의가 필요해요.`; }
+    if (m1 != null) { const d = v - m1, t = valAgo(mHist('us10y'), 30), y10 = lastV(mHist('us10y'));
+      const why = t != null && y10 != null ? (y10 - t > 0.05 ? '10년물이 오르며(장기금리 상승) ' : y10 - t < -0.05 ? '2년물이 더 많이 내리며(금리 인하 기대) ' : '') : '';
+      if (d > 0.1) s += ` 한 달 새 ${sgn(d, 2, '%p')} ${why}가팔라지는 중이에요.`; else if (d < -0.1) s += ` 한 달 새 ${sgn(d, 2, '%p')} 평탄해지는 중이에요.`; else s += ' 한 달 동안은 큰 변화가 없어요.'; }
+    return s + ' (연준 자료라 1~3주 늦게 반영돼요)'; },
+  spx() { const p = mHist('spx'), v = cur('spx', 'spx'), it = mI('spx'); if (v == null || (it && it.proxy && !p.length)) return '미국 대형주 500개로 만든 대표 지수예요. 전 세계 위험자산 분위기를 가늠하는 기준이에요.';
+    const lv = lastV(p) ?? v, m1 = pctCh(lv, valAgo(p, 30)), y1 = pctCh(lv, valAgo(p, 365)), mx = p.length ? Math.max(...p.map(x => x[1])) : null;
+    return [m1 != null ? `한 달 ${sgn(m1, 1)}` : '', y1 != null ? `1년 ${sgn(y1, 1)}` : ''].filter(Boolean).join(', ') + (m1 != null || y1 != null ? '. ' : '') + (mx ? (lv >= mx * 0.98 ? '사상(조회 기간) 최고치 근처예요.' : lv <= mx * 0.8 ? `고점 대비 ${sgn(pctCh(lv, mx), 1)}로 약세장(-20%) 구간이에요.` : lv <= mx * 0.9 ? `고점 대비 ${sgn(pctCh(lv, mx), 1)}로 조정 구간이에요.` : `고점 대비 ${sgn(pctCh(lv, mx), 1)}.`) : ''); },
+  kospi() { const p = mHist('kospi'), v = lastV(p); if (v == null) return '한국 유가증권시장 전체 종목으로 만든 대표 지수예요.';
+    const m1 = pctCh(v, valAgo(p, 30)), y1 = pctCh(v, valAgo(p, 365)), mx = Math.max(...p.map(x => x[1])), us = pctCh(lastV(mHist('spx')), valAgo(mHist('spx'), 30));
+    return `한 달 ${sgn(m1, 1)}, 1년 ${sgn(y1, 1)}. ` + (v >= mx * 0.98 ? '조회 기간 최고치 근처예요. ' : `고점 대비 ${sgn(pctCh(v, mx), 1)}. `) + (us != null && m1 != null ? (m1 - us > 3 ? '최근 한 달은 미국보다 강했어요.' : m1 - us < -3 ? '최근 한 달은 미국보다 약했어요.' : '최근 한 달은 미국과 비슷하게 움직였어요.') : ''); },
+  dxy() { const p = mHist('dxy'), v = lastV(p); if (v == null) return '주요 교역국 통화 대비 달러 가치예요. 오르면 달러 강세예요.';
+    const a = avgSince(p, 182), d = pctCh(v, a);
+    return `6개월 평균보다 ${sgn(d, 1)}. ` + (d > 1.5 ? '달러 강세 구간이라 원화 약세·신흥국 자금 유출 압력이 있고, 내 달러 자산의 원화 환산액에는 유리해요.' : d < -1.5 ? '달러 약세 구간이라 신흥국·위험자산에 우호적인 환경이에요.' : '뚜렷한 방향 없이 보합이에요.') + ' (연준 자료라 1~3주 늦게 반영돼요)'; },
+  usdkrw() { const p = mHist('usdkrw'), v = cur('usdkrw'); if (v == null) return '';
+    const r = rankIn(p, 365, v), m = pctCh(v, valAgo(p, 30));
+    let s = `${Math.round(v).toLocaleString()}원${r != null ? `, 최근 1년 중 ${r >= 80 ? '높은' : r <= 20 ? '낮은' : '중간'} 수준(하위 ${Math.round(r)}%)` : ''}이에요.`;
+    if (m != null) s += ` 한 달 ${sgn(m, 1)}.`;
+    s += v >= 1400 ? ' 원화 약세 구간이라 달러 자산을 새로 사기엔 환율 부담이 커요.' : v <= 1250 ? ' 원화 강세 구간이라 달러를 모으기 좋은 편이에요.' : '';
+    return s; },
+  gold() { const p = mHist('gold'), v = lastV(p), M = S.db.market || {}; if (v == null) return '금은 불확실성이 크거나, 달러·실질금리가 내려갈 때 강해지는 자산이에요.';
+    const m1 = pctCh(v, valAgo(p, 30)), m6 = pctCh(v, valAgo(p, 182)), mx = Math.max(...p.map(x => x[1]));
+    return `한 달 ${sgn(m1, 1)}, 6개월 ${sgn(m6, 1)}.` + (v >= mx * 0.97 ? ` 조회 기간 최고치 근처예요${(M.hist || {}).goldUnit === '원/g' ? ' (원화 기준이라 환율 상승분도 포함돼요)' : ''}.` : '') + ' 불확실성 대비용으로 포트폴리오의 5~10%를 두는 경우가 많아요.'; },
+  wti() { const p = mHist('wti'), v = lastV(p); if (v == null) return '국제 유가 기준인 WTI 현물 가격이에요. 오르면 물가 부담이 커져요.';
+    const m1 = pctCh(v, valAgo(p, 30));
+    return `배럴당 $${v.toFixed(1)}, 한 달 ${sgn(m1, 1)}. ` + (v >= 90 ? '높은 유가는 물가를 자극해 금리 인하를 늦출 수 있어요.' : v <= 60 ? '낮은 유가는 물가 안정에 도움이 돼요.' : '물가에 큰 부담은 아닌 수준이에요.'); },
+  jpykrw() { const p = mHist('jpykrw'), v = cur('jpykrw'); if (v == null) return '';
+    const a = avgSince(p, 3650), m = pctCh(v, valAgo(p, 30));
+    return `100엔당 ${v.toFixed(0)}원, 한 달 ${sgn(m, 1)}. ` + (a ? (v < a * 0.9 ? `10년 평균(${a.toFixed(0)}원)보다 크게 낮은 엔저 구간이라 일본 여행·엔화 자산에 유리해요.` : v > a * 1.1 ? `10년 평균(${a.toFixed(0)}원)보다 높은 엔고 구간이에요.` : `10년 평균(${a.toFixed(0)}원) 부근이에요.`) : ''); },
+  indices() { const u = ['spx', 'ndx', 'dji'].map(mI).filter(Boolean), k = mI('kospi'); if (!u.length && !k) return '';
+    const ua = u.length ? sum(u, x => x.chg || 0) / u.length : null;
+    return (ua != null ? `미국 증시는 평균 ${sgn(ua, 2)}${Math.abs(ua) >= 1.5 ? '로 크게 움직였어요' : ''}. ` : '') + (k ? `코스피는 전 영업일 ${sgn(k.chg, 2)}였어요.` : ''); },
+  rates() { const v = cur('us10y'); if (v == null) return ''; return `미 10년물 ${v.toFixed(2)}%. ` + (v >= 4.5 ? '장기금리가 높아 주식 밸류에이션과 대출금리에 부담이에요.' : v <= 3.5 ? '장기금리가 낮아 성장주·채권 가격에 우호적이에요.' : '중립적인 수준이에요.'); }
+};
+
+function briefing() { // 규칙 기반 총평
+  const M = S.db.market || {}; if (!M.at) return null;
+  let vix = mI('vix'); const rvx = (M.vixHist || []); if ((!vix || vix.proxy) && rvx.length && rvx[rvx.length - 1][0] >= daysAgo(10)) vix = { v: lastV(rvx) };
+  const us = ['spx', 'ndx'].map(mI).filter(Boolean), k = mI('kospi'), sp = lastV(mHist('spread')), y10 = cur('us10y');
+  let score = 0;
+  if (vix && !vix.proxy) score += vix.v < 18 ? 1 : vix.v > 25 ? -1 : 0; else if (vix) score += vix.chg < -3 ? 1 : vix.chg > 5 ? -1 : 0;
+  const ua = us.length ? sum(us, x => x.chg || 0) / us.length : 0; score += ua > 0.5 ? 1 : ua < -0.5 ? -1 : 0;
+  if (k) score += k.chg > 0.7 ? 1 : k.chg < -0.7 ? -1 : 0;
+  const mood = score >= 2 ? ['📈', '위험선호'] : score <= -2 ? ['📉', '위험회피'] : ['⏸', '관망'];
+  const lines = [];
+  if (us.length || k) lines.push(`${us.length ? `간밤 미국 증시는 ${us.map(x => `${x === mI('spx') ? 'S&P500' : '나스닥'} ${sgn(x.chg, 2)}`).join(', ')}로 마감했고` : ''}${k ? `${us.length ? ', ' : ''}코스피는 전 영업일 ${sgn(k.chg, 2)}였어요.` : '어요.'}`);
+  if (vix) lines.push(vix.proxy ? `변동성 지표(VIXY)는 ${sgn(vix.chg, 1)}로 ${vix.chg > 3 ? '불안 심리가 커졌어요' : vix.chg < -3 ? '불안이 누그러졌어요' : '큰 변화가 없었어요'}.` : `VIX는 ${vix.v.toFixed(1)}로 ${vix.v >= 30 ? '공포' : vix.v >= 20 ? '경계' : '안정'} 구간이에요.`);
+  if (y10 != null) lines.push(`미 10년물 금리는 ${y10.toFixed(2)}%${sp != null ? `, 장단기 금리차는 ${sgn(sp, 2, '%p')}${sp < 0 ? '로 역전 상태예요' : sp < 0.5 ? '로 플러스지만 좁아요' : '로 정상 구조예요'}` : '예요'}.`);
+  const fx = cur('usdkrw'), fxp = mHist('usdkrw'), fxm = pctCh(fx, valAgo(fxp, 30));
+  if (fx) lines.push(`원/달러는 ${Math.round(fx).toLocaleString()}원${fxm != null ? `으로 한 달 ${sgn(fxm, 1)}` : ''}${fx >= 1400 ? ', 원화 약세가 이어지고 있어요' : ''}.`);
+  const g = mHist('gold'), w = mHist('wti'), gm = pctCh(lastV(g), valAgo(g, 30)), wm = pctCh(lastV(w), valAgo(w, 30));
+  if (gm != null || wm != null) lines.push(`원자재는 ${gm != null ? `금 한 달 ${sgn(gm, 1)}` : ''}${gm != null && wm != null ? ', ' : ''}${wm != null ? `WTI 한 달 ${sgn(wm, 1)}` : ''}${wm != null && wm > 10 ? '로 유가발 물가 부담을 지켜볼 필요가 있어요' : ''}.`);
+  const nx = ECON_EVENTS.filter(e => e.d >= today()).sort((a, b) => a.d < b.d ? -1 : 1)[0];
+  if (nx && daysBetween(today(), nx.d) <= 14) lines.push(`다음 주요 일정은 ${nx.d.slice(5).replace('-', '/')}(${'일월화수목금토'[new Date(nx.d + 'T12:00:00').getDay()]}) ${kstTime(nx)} ${ECON_NAME[nx.k]}예요.`);
+  const ex = exposure(), exT = sum(Object.values(ex)), usd = ex.USD || 0;
+  if (exT > 0 && usd > 0) lines.push(`내 포트폴리오의 달러 비중은 ${pct(usd / exT * 100, 0)}라, 환율이 10원 오르면 원화 환산액이 약 ${fmtShortPlain(usd / fxRate('USD') * 10)}원 늘어요.`);
+  return { head: `${mood[0]} 오늘 시장은 '${mood[1]}' 분위기`, lines };
+}
+
+function tsChart(pts, o = {}) {
+  if (!pts || pts.length < 2) return `<div class="empty" style="padding:28px 0">${o.empty || '그래프 데이터가 없어요. 시장 데이터 업데이트를 눌러 주세요'}</div>`;
+  let P = pts; if (P.length > 360) { const st = Math.ceil(P.length / 360); P = P.filter((_, i) => i % st === 0 || i === pts.length - 1); }
+  const W = 600, H = 180, L = 50, R = 12, T = 12, B = 22, vs = P.map(p => p[1]);
+  let mn = Math.min(...vs), mx = Math.max(...vs); if (o.zero) { mn = Math.min(mn, 0); mx = Math.max(mx, 0); }
+  const pd = (mx - mn) * 0.08 || Math.abs(mx) * 0.05 || 1; const lo = mn - pd, hi = mx + pd;
+  const x = i => L + i * (W - L - R) / (P.length - 1), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const fmt = v => v.toLocaleString('ko-KR', { maximumFractionDigits: o.dec ?? 2 });
+  const d = P.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
+  const col = o.color || '#3182f6';
+  const grid = [mx, (mx + mn) / 2, mn].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="var(--sub)">${fmt(v)}</text>`).join('');
+  const zero = o.zero ? `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#f04452" stroke-dasharray="4 3"/>` : '';
+  const xl = [0, Math.floor((P.length - 1) / 2), P.length - 1].map(i => `<text x="${x(i)}" y="${H - 5}" font-size="11" text-anchor="${i === 0 ? 'start' : i === P.length - 1 ? 'end' : 'middle'}" fill="var(--sub)">${P[i][0].slice(2, 10).replace(/-/g, '.')}</text>`).join('');
+  const last = P[P.length - 1];
+  return `<svg class="cc ts" viewBox="0 0 ${W} ${H}" data-pts="${esc(JSON.stringify(P))}" data-geo="${[W, H, L, R, T, B, lo, hi].join(',')}" data-fmt="${esc(JSON.stringify([o.pre || '', o.unit || '', o.dec ?? 2]))}" data-col="${col}">${grid}${zero}<path d="${d}L${x(P.length - 1)},${H - B}L${x(0)},${H - B}Z" fill="${col}" opacity=".07"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2"/><circle cx="${x(P.length - 1)}" cy="${y(last[1])}" r="3.5" fill="${col}"><title>${esc(last[0])}: ${fmt(last[1])}</title></circle>${xl}<g class="hov" style="display:none;pointer-events:none"><line y1="${T}" y2="${H - B}" stroke="var(--sub)" stroke-dasharray="3 3"/><circle r="4" fill="${col}" stroke="#fff" stroke-width="1.5"/><rect rx="8" height="32" fill="var(--text)" opacity=".88"/><text font-size="19" fill="#fff" font-weight="600"></text></g></svg>`;
+}
+function chartCard(key, title, o = {}) {
+  const rk = S.sub.mrange || '6m', months = RANGES.find(r => r[0] === rk)[2];
+  const all = mHist(key), since = months < 1 ? daysAgo(7) : ymd(new Date(new Date().setMonth(new Date().getMonth() - months)));
+  const pts = all.filter(p => p[0] >= since);
+  const first = pts.length ? pts[0][1] : null, last = pts.length ? pts[pts.length - 1][1] : null;
+  const chg = first != null ? (o.diff ? last - first : pctCh(last, first)) : null;
+  const fmt = v => v == null ? '-' : (o.pre || '') + v.toLocaleString('ko-KR', { maximumFractionDigits: o.dec ?? 2 }) + (o.unit || '');
+  const note = o.note ? `<div class="muted" style="font-size:11px">${esc(o.note)}</div>` : '';
+  const short = all.length && all[0][0] > since ? `<div class="muted" style="font-size:11px">이 기간 중 ${esc(all[0][0])}부터 데이터가 있어요</div>` : '';
+  return `<div class="card"><h2>${title}<span class="sp"></span><span style="font-size:15px">${fmt(last)}</span></h2>
+    <div class="flex muted" style="font-size:12px;margin-top:-6px"><span class="sp">${pts.length ? esc(pts[pts.length - 1][0]) + ' 기준' : ''}</span>${chg != null ? `<span class="${chg >= 0 ? 'pos' : 'neg'}">${RANGES.find(r => r[0] === rk)[1]} ${o.diff ? sgn(chg, 2, '%p') : sgn(chg, 1)}</span>` : ''}</div>
+    ${tsChart(pts, o)}${note}${short}
+    <div class="hint" style="margin-top:8px">${esc(INTERP[key] ? INTERP[key]() : '')}</div>
+    ${o.csv ? `<div class="flex" style="margin-top:8px"><button class="sm" data-act="csvImport" data-v="${key}">📥 과거 데이터 CSV 가져오기</button>${o.csv.map(([t, u]) => `<a class="muted" style="font-size:12px" href="${u}" target="_blank" rel="noopener noreferrer">${esc(t)} ↗</a>`).join(' · ')}</div>` : ''}</div>`;
+}
+
+VIEWS.market = () => {
+  const q = S.db.settings.quotes, M = S.db.market || {}, I = M.items || {}, rk = S.sub.mrange || '6m';
+  const tile = (k, label, opt = {}) => {
+    const it = I[k];
+    if (!it) return `<div class="kpi"><div class="muted">${label}</div><div class="v" style="color:var(--sub)">-</div></div>`;
+    const v = opt.pct ? it.v.toFixed(2) + '%' : it.v.toLocaleString('ko-KR', { maximumFractionDigits: opt.dec ?? 2 });
+    const ch = it.chg != null ? `<span class="${it.chg >= 0 ? 'pos' : 'neg'}">${it.chg >= 0 ? '▲' : '▼'} ${Math.abs(it.chg).toFixed(2)}%</span>` : it.diff != null ? `<span class="${it.diff >= 0 ? 'pos' : 'neg'}">${it.diff >= 0 ? '▲' : '▼'} ${Math.abs(it.diff).toFixed(2)}${opt.pct ? '%p' : ''}</span>` : '';
+    return `<div class="kpi"><div class="muted">${label}</div><div class="v">${v}${opt.unit || it.unit || ''}</div><div style="font-size:13px">${ch}</div><div class="muted" style="font-size:11px">${esc(it.src || '')}${it.date ? ' · ' + esc(String(it.date).replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3')) : ''}</div></div>`;
+  };
+  const events = ECON_EVENTS.slice().sort((a, b) => a.d < b.d ? -1 : 1);
+  const td0 = today(), soon = events.filter(e => e.d >= daysAgo(40) && e.d <= ymd(new Date(Date.now() + 75 * 86400000)));
+  const notes = S.db.settings.fomcNotes || {};
+  const evRow = e => { const past = e.d < td0; const act = e.k === 'fomc' ? (notes[e.d] || null) : e.ref ? blsActual(e.k, e.ref) : null;
+    return `<tr ${e.k === 'fomc' ? `class="click" data-act="fomcNote" data-v="${e.d}" style="cursor:pointer"` : ''}><td><b>${esc(e.d.slice(5).replace('-', '/'))}</b> <span class="muted">${'일월화수목금토'[new Date(e.d + 'T12:00:00').getDay()]} ${kstTime(e)}</span></td><td style="text-align:left">${ECON_NAME[e.k]}${e.ref ? ` <span class="muted">(${esc(e.ref.slice(2).replace('-', '.'))}월분)</span>` : ''}</td><td>${act ? `<b>${esc(act)}</b>` : past ? '<span class="muted">' + (e.k === 'fomc' ? '눌러서 결과 입력' : '데이터 대기') + '</span>' : `<span class="tag ${daysBetween(td0, e.d) <= 7 ? 'o' : ''}">${dday(e.d)}</span>`}</td></tr>`; };
+  const recent = latestBLS(), br = briefing(), H = M.hist || {}, vixIt = I.vix;
+  return `<div class="card"><div class="flex"><div class="sp"><h2 style="margin:0">시장 보고</h2><div class="muted">${M.at ? '마지막 업데이트 ' + new Date(M.at).toLocaleString('ko-KR') : '아직 불러온 데이터가 없어요'}</div></div>
+      ${q.enabled ? `<button class="primary sm" data-act="refreshMarket" ${S.marketing ? 'disabled' : ''}>${S.marketing ? '불러오는 중…' : '🔄 시장 데이터 업데이트'}</button>` : '<button class="sm" data-act="tab" data-v="settings">시세 연동 켜기</button>'}</div>
+      ${br ? `<div style="margin-top:14px;padding:14px;border-radius:14px;background:var(--bg)"><div style="font-weight:800;font-size:16px;margin-bottom:6px">${esc(br.head)}</div>${br.lines.map(l => `<div style="margin:5px 0;line-height:1.55">· ${esc(l)}</div>`).join('')}<div class="muted" style="font-size:11px;margin-top:8px">지표 값으로 기기 안에서 자동 작성한 요약이에요. 업데이트할 때마다 새로 써지고, 투자 권유가 아니에요.</div></div>` : ''}
+      ${M.fail && M.fail.length ? `<details style="margin-top:8px"><summary class="muted">일부 항목을 불러오지 못했어요 (${M.fail.length})</summary><div class="muted" style="white-space:pre-line;font-size:12px">${esc(M.fail.join('\n'))}</div></details>` : ''}
+      <div class="flex" style="margin-top:12px"><span class="muted">그래프 기간</span><div class="seg">${RANGES.map(r => `<button class="${rk === r[0] ? 'on' : ''}" data-act="sub" data-k="mrange" data-v="${r[0]}">${r[1]}</button>`).join('')}</div></div></div>
+  <h3 style="margin:18px 4px 8px">1층 · 위험 신호</h3>
+  <div class="grid">
+    ${chartCard('vix', vixIt && vixIt.proxy ? 'VIX 변동성 <span class="muted" style="font-size:12px">(VIXY 대체)</span>' : 'VIX 변동성', { dec: 2, note: (S.db.market || {}).vixImported ? `가져온 CSV(${(S.db.market || {}).vixImported}) + 업데이트할 때마다 기록한 값` : '과거 데이터는 아래 링크에서 CSV를 받아 가져오면 바로 채워져요. 그 뒤로는 업데이트할 때마다 자동으로 이어서 기록돼요.', empty: '아래 링크에서 VIX CSV를 받아 "가져오기"를 누르면 10년치가 바로 채워져요.', csv: [['FRED VIXCLS', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS'], ['Cboe VIX_History', 'https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv']] })}
+    ${chartCard('spread', '장단기 금리차 (미 10년-2년)', { dec: 2, unit: '%p', diff: 1, zero: 1, color: '#7c5cff', note: 'Fed H.15 · 빨간 점선 아래면 역전' })}
+    ${chartCard('dxy', '달러인덱스 (Broad)', { dec: 2, color: '#16a34a', note: 'Fed H.10 Nominal Broad Dollar Index' })}
+  </div>
+  <h3 style="margin:18px 4px 8px">2층 · 시장 가격</h3>
+  <div class="grid">
+    ${chartCard('spx', 'S&P 500', { dec: 2, color: '#f04452', note: H.spxImported ? `가져온 CSV(${H.spxImported}) + 업데이트할 때마다 기록한 값` : '과거 데이터는 FRED CSV로 채우고, 그 뒤로는 업데이트할 때마다 이어서 기록돼요.', empty: '아래 FRED 링크에서 CSV를 받아 "가져오기"를 누르면 10년치가 채워져요.', csv: [['FRED SP500', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500']] })}
+    ${chartCard('kospi', '코스피', { dec: 2, color: '#0ca678', note: '금융위원회 지수시세 (전 영업일 종가)', empty: '공공데이터포털 키를 넣고 시장 데이터 업데이트를 누르면 10년치가 채워져요.' })}
+    ${chartCard('usdkrw', '원/달러 환율', { dec: 1, unit: '원', color: '#3182f6', note: 'ECB 기준환율' })}
+    ${chartCard('gold', `금 <span class="muted" style="font-size:12px">${esc(H.goldUnit || '')}</span>`, { dec: H.goldUnit === '$/oz' ? 1 : 0, unit: H.goldUnit === '원/g' ? '원' : '', pre: H.goldUnit === '$/oz' ? '$' : '', color: '#f5b100', note: H.goldSrc || '' })}
+    ${chartCard('wti', 'WTI 원유 <span class="muted" style="font-size:12px">$/배럴</span>', { dec: 2, pre: '$', color: '#495057', note: (H.wtiSrc || 'WTI 현물가격') + ((H.wtiEst || []).some(x => !(H.wti || []).length || x[0] > H.wti[H.wti.length - 1][0]) ? ` · ${H.wti && H.wti.length ? H.wti[H.wti.length - 1][0] : ''} 이후는 USO 등락으로 추정` : ' (수일 지연)'), csv: [['FRED DCOILWTICO', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILWTICO']] })}
+    ${chartCard('jpykrw', '원/100엔 환율', { dec: 1, unit: '원', color: '#e64980', note: 'ECB 기준환율으로 계산' })}
+  </div>
+  <div class="card" style="margin-top:12px"><div class="muted" style="margin-bottom:8px">지수</div><div class="grid k4">${tile('spx', 'S&P 500')}${tile('ndx', '나스닥')}${tile('dji', '다우')}${tile('kospi', '코스피')}${tile('kosdaq', '코스닥')}</div>
+    ${INTERP.indices() ? `<div class="hint">${esc(INTERP.indices())}</div>` : ''}
+    <div class="muted" style="margin:16px 0 8px">미국 국채금리</div><div class="grid k4">${tile('us3m', '3개월', { pct: 1 })}${tile('us2y', '2년', { pct: 1 })}${tile('us10y', '10년', { pct: 1 })}</div>
+    ${INTERP.rates() ? `<div class="hint">${esc(INTERP.rates())}</div>` : ''}
+    <div class="muted" style="margin:16px 0 8px">기타</div><div class="grid k4">${tile('eurkrw', '원/유로', { dec: 1, unit: '원' })}${tile('btc', '비트코인', { dec: 0, unit: '원' })}</div></div>
+  <div class="card" style="margin-top:12px"><h2>4층 · 경제지표 캘린더 <span class="muted">발표일·실제치</span></h2>
+    ${recent.length ? `<div class="muted" style="margin-bottom:6px">가장 최근 발표</div>${recent.map(r => `<div class="row"><div class="grow"><div class="t">${ECON_NAME[r.k]} <span class="muted">(${esc(r.ref.slice(2).replace('-', '.'))}월분)</span></div></div><div class="amt">${esc(blsActual(r.k, r.ref) || '-')}</div></div>`).join('')}` : ''}
+    <div class="tbl" style="margin-top:10px"><table><tr><th>발표 (한국시간)</th><th style="text-align:left">지표</th><th>실제치</th></tr>${soon.map(evRow).join('') || '<tr><td colspan="3" class="empty">표시할 일정이 없어요</td></tr>'}</table></div>
+    <div class="muted" style="margin-top:8px;font-size:12px">일정은 미 노동통계국·연준 공식 발표 기준이에요. 실제치는 발표 후 업데이트하면 자동으로 채워지고, FOMC 결과는 눌러서 직접 적어 둘 수 있어요.</div>
+  </div>`;
+};
+
+/* ---------- 보유종목 히트맵 (트리맵) ---------- */
+function squarify(items, x, y, w, h) {
+  const out = [], total = sum(items, i => i.v); if (!total || w <= 0 || h <= 0) return out;
+  const sc = w * h / total; let rest = items.filter(i => i.v > 0).sort((a, b) => b.v - a.v).map(i => Object.assign({}, i, { a: i.v * sc }));
+  const worst = (row, s) => { const ra = sum(row, r => r.a), mx = Math.max(...row.map(r => r.a)), mn = Math.min(...row.map(r => r.a)); return Math.max(s * s * mx / (ra * ra), ra * ra / (s * s * mn)); };
+  while (rest.length) {
+    const s = Math.min(w, h); let row = [rest[0]], wv = worst(row, s), k = 1;
+    while (k < rest.length) { const nr = row.concat(rest[k]), nw = worst(nr, s); if (nw <= wv) { row = nr; wv = nw; k++; } else break; }
+    const ra = sum(row, r => r.a);
+    if (w >= h) { const cw = ra / h; let yy = y; row.forEach(r => { const rh = r.a / cw; out.push(Object.assign(r, { x, y: yy, w: cw, h: rh })); yy += rh; }); x += cw; w -= cw; }
+    else { const rh = ra / w; let xx = x; row.forEach(r => { const rw = r.a / rh; out.push(Object.assign(r, { x: xx, y, w: rw, h: rh })); xx += rw; }); y += rh; h -= rh; }
+    rest = rest.slice(row.length);
+  }
+  return out;
+}
+function mixColor(hex, t) { // 중립 회색 → 지정 색, t: 0~1
+  const n = [139, 149, 161], c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), k = Math.max(0.18, Math.min(1, t));
+  return `rgb(${c.map((v, i) => Math.round(n[i] + (v - n[i]) * k)).join(',')})`;
+}
+function heatmap(cells, valueOf, cap, upHex, downHex, emptyMsg) {
+  const W = 600, H = 300, rects = squarify(cells, 0, 0, W, H);
+  if (!rects.length) return '<div class="empty">보유 종목이 없어요</div>';
+  const has = cells.some(c => valueOf(c) != null);
+  const body = rects.map(r => {
+    const p = valueOf(r), fill = p == null ? '#c4cad1' : p === 0 ? mixColor(upHex, 0) : mixColor(p > 0 ? upHex : downHex, Math.abs(p) / cap);
+    const big = r.w > 70 && r.h > 38, mid = r.w > 42 && r.h > 24;
+    const fs = Math.max(10, Math.min(18, Math.sqrt(r.w * r.h) / 7));
+    const label = mid ? `<text x="${r.x + r.w / 2}" y="${r.y + r.h / 2 - (big ? fs * 0.35 : -4)}" text-anchor="middle" fill="#fff" font-size="${fs}" font-weight="700">${esc(r.name.length > r.w / (fs * 0.95) ? r.name.slice(0, Math.max(2, Math.floor(r.w / (fs * 0.95)))) + '…' : r.name)}</text>${big ? `<text x="${r.x + r.w / 2}" y="${r.y + r.h / 2 + fs * 0.85}" text-anchor="middle" fill="#fff" font-size="${fs * 0.8}">${p == null ? '-' : (p >= 0 ? '+' : '') + p.toFixed(2) + '%'}</text>` : ''}` : '';
+    return `<g class="click" data-act="edit" data-c="holdings" data-id="${r.id}" style="cursor:pointer"><rect x="${r.x + 1}" y="${r.y + 1}" width="${Math.max(0, r.w - 2)}" height="${Math.max(0, r.h - 2)}" rx="6" fill="${fill}"/><title>${esc(r.name)} · 비중 ${pct(r.share)} · ${p == null ? '데이터 없음' : (p >= 0 ? '+' : '') + p.toFixed(2) + '%'}</title>${label}</g>`;
+  }).join('');
+  return `<svg class="cc" viewBox="0 0 ${W} ${H}">${body}</svg>${has ? '' : `<div class="muted" style="margin-top:6px">${emptyMsg}</div>`}`;
+}
+function holdingsHeatmaps() {
+  const hs = live('holdings'), tot = sum(hs, hValue);
+  if (!hs.length) return '';
+  const cells = hs.map(h => ({ id: h.id, name: h.name, v: hValue(h), share: tot ? hValue(h) / tot * 100 : 0, chg: h.chg, ret: hCost(h) ? (hValue(h) / hCost(h) - 1) * 100 : null }));
+  const legend = (a, b, la, lb) => `<div class="legend"><span><i style="background:${a}"></i>${la}</span><span><i style="background:${b}"></i>${lb}</span><span class="muted">네모 크기 = 비중 · 진할수록 변동 큼</span></div>`;
+  return `<div class="grid" style="margin-top:12px">
+    <div class="card"><h2>🟥 전일 대비 히트맵</h2>${heatmap(cells, c => c.chg ?? null, 3, '#f04452', '#3182f6', '시세 업데이트를 하면 전일 대비 등락이 색으로 표시돼요.')}${legend('#f04452', '#3182f6', '상승', '하락')}</div>
+    <div class="card"><h2>🟩 원금 대비 히트맵</h2>${heatmap(cells, c => c.ret, 30, '#16a34a', '#ff8a00', '')}${legend('#16a34a', '#ff8a00', '수익', '손실')}</div>
+  </div>`;
+}
+
+/* ===== 가계부 ===== */
+VIEWS.ledger = () => {
+  const ym = S.month, ms = monthSummary(ym), view = S.sub.ledger || 'list';
+  const txs = monthTx(ym).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : (b.updatedAt - a.updatedAt));
+  const head = `
+  <div class="card">
+    <div class="flex"><button class="ghost" data-act="month" data-v="-1">◀</button><b style="font-size:17px">${ym.replace('-', '년 ')}월</b><button class="ghost" data-act="month" data-v="1">▶</button><span class="sp"></span>
+      <div class="seg"><button class="${view === 'list' ? 'on' : ''}" data-act="sub" data-k="ledger" data-v="list">내역</button><button class="${view === 'cal' ? 'on' : ''}" data-act="sub" data-k="ledger" data-v="cal">달력</button><button class="${view === 'stat' ? 'on' : ''}" data-act="sub" data-k="ledger" data-v="stat">통계·예산</button></div></div>
+    <div class="grid k4" style="margin-top:10px">
+      <div class="kpi"><div class="muted">수입</div><div class="v inc">${wonShort(ms.inc)}</div></div>
+      <div class="kpi"><div class="muted">지출</div><div class="v">${wonShort(ms.exp)}</div></div>
+      <div class="kpi"><div class="muted">합계</div><div class="v ${ms.net >= 0 ? 'inc' : ''}">${wonShort(ms.net)}</div></div>
+    </div>
+  </div>`;
+  const txRow = t => `<div class="row click" data-act="edit" data-c="tx" data-id="${t.id}"><div class="ico">${t.type === '수입' ? '💰' : t.type === '이체' ? '🔄' : (EXP_ICON[t.category] || '📦')}</div><div class="grow"><div class="t">${esc(t.memo || t.category)}</div><div class="muted">${esc(t.category)}${t.method ? ' · ' + esc(methodLabel(t.method)) : ''}</div></div><div class="amt ${t.type === '수입' ? 'inc' : ''}">${t.type === '수입' ? '+' : t.type === '지출' ? '-' : ''}${won(num(t.amount))}</div></div>`;
+  if (view === 'list') {
+    const byDate = {}; txs.forEach(t => (byDate[t.date] = byDate[t.date] || []).push(t));
+    return head + (Object.keys(byDate).length ? Object.entries(byDate).map(([d, list]) => { const e = sum(list.filter(x => x.type === '지출'), x => num(x.amount)); const dt = new Date(d + 'T00:00:00'); return `<div class="card"><div class="flex muted"><b style="color:var(--text)">${dt.getDate()}일 ${'일월화수목금토'[dt.getDay()]}요일</b><span class="sp"></span>${e ? '-' + wonShort(e) : ''}</div>${list.map(txRow).join('')}</div>`; }).join('') : '<div class="card empty">이 달의 내역이 없어요. 오른쪽 아래 + 로 빠르게 입력해 보세요</div>');
+  }
+  if (view === 'cal') {
+    const [y, m] = ym.split('-').map(Number), first = new Date(y, m - 1, 1).getDay(), n = daysInMonth(ym);
+    let cells = '일월화수목금토'.split('').map(d => `<div class="h">${d}</div>`).join('');
+    for (let i = 0; i < first; i++) cells += '<div class="d x"></div>';
+    for (let d = 1; d <= n; d++) {
+      const ds = `${ym}-${pad(d)}`, list = txs.filter(t => t.date === ds);
+      const e = sum(list.filter(x => x.type === '지출'), x => num(x.amount)), i2 = sum(list.filter(x => x.type === '수입'), x => num(x.amount));
+      cells += `<div class="d ${ds === today() ? 'today' : ''} ${ds === S.selDay ? 'sel' : ''}" data-act="selDay" data-v="${ds}"><b>${d}</b>${i2 ? `<div class="i money">+${fmtShortPlain(i2)}</div>` : ''}${e ? `<div class="e money">-${e >= 1e4 ? fmtShortPlain(e) : e.toLocaleString()}</div>` : ''}</div>`;
+    }
+    const sel = S.selDay && S.selDay.startsWith(ym) ? txs.filter(t => t.date === S.selDay) : [];
+    return head + `<div class="card"><div class="cal">${cells}</div></div>` + (S.selDay && S.selDay.startsWith(ym) ? `<div class="card"><h2>${esc(S.selDay)}<span class="sp"></span><button class="sm" data-act="quickTx" data-v="${esc(S.selDay)}">+ 이 날 입력</button></h2>${sel.map(txRow).join('') || '<div class="empty">내역 없음</div>'}</div>` : '');
+  }
+  // 통계·예산
+  const st = S.db.settings, exp = txs.filter(t => t.type === '지출');
+  const byCat = {}; exp.forEach(t => byCat[t.category] = (byCat[t.category] || 0) + num(t.amount));
+  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+  const prevExp = {}; monthTx(monthAdd(ym, -1)).filter(t => t.type === '지출').forEach(t => prevExp[t.category] = (prevExp[t.category] || 0) + num(t.amount));
+  const six = []; for (let k = -5; k <= 0; k++) { const m2 = monthAdd(ym, k), s2 = monthSummary(m2); six.push({ label: m2.slice(5) + '월', a: s2.inc, b: s2.exp }); }
+  const allBudgetCats = Array.from(new Set(EXP_CATS.filter(c => num((st.budgets || {})[c]) > 0 || byCat[c])));
+  return head + `<div class="grid">
+    <div class="card"><h2>카테고리별 지출</h2>${donut(cats.map(([c, v], i) => ({ label: c, v, color: PALETTE[i % PALETTE.length] })))}
+      <div style="margin-top:10px">${cats.map(([c, v]) => { const pv = prevExp[c] || 0, d = v - pv; return `<div class="row"><div class="ico">${EXP_ICON[c] || '📦'}</div><div class="grow"><div class="t">${esc(c)}</div><div class="muted">${pct(v / ms.exp * 100, 0)} · 지난달보다 ${d >= 0 ? wonShort(d) + ' 더' : wonShort(-d) + ' 덜'}</div></div><div class="amt">${won(v)}</div></div>`; }).join('')}</div></div>
+    <div class="card"><h2>예산<span class="sp"></span><button class="sm" data-act="editBudgets">예산 설정</button></h2>
+      <div class="flex"><span class="sp">월 전체</span><b>${wonShort(ms.exp)} / ${wonShort(num(st.monthlyBudget))}</b></div>${progress(num(st.monthlyBudget) ? ms.exp / num(st.monthlyBudget) * 100 : 0, barCls(num(st.monthlyBudget) ? ms.exp / num(st.monthlyBudget) * 100 : 0))}
+      ${allBudgetCats.map(c => { const b = num((st.budgets || {})[c]), v = byCat[c] || 0, p = b ? v / b * 100 : 0; return `<div style="margin-top:12px"><div class="flex"><span class="sp">${EXP_ICON[c] || ''} ${esc(c)}</span><span class="muted">${wonShort(v)} / ${b ? wonShort(b) : '예산 없음'}</span></div>${b ? progress(p, barCls(p)) : ''}</div>`; }).join('')}
+      <h2 style="margin-top:22px">최근 6개월</h2>${barChart(six)}
+    </div></div>`;
+};
+
+/* ===== 대출·부채 ===== */
+VIEWS.debts = () => {
+  const ds = live('debts');
+  const tot = sum(ds, d => num(d.balance)), monthly = sum(ds, debtPayment), intMonth = sum(ds, d => num(d.balance) * num(d.rate) / 1200);
+  const simD = byId('debts', S.sub.simDebt) || ds[0];
+  let sim = '';
+  if (simD) {
+    const pay = debtPayment(simD), extraM = num(S.sub.simExtraM), lump = num(S.sub.simLump);
+    const base = amortize(num(simD.balance), num(simD.rate), pay);
+    const after = amortize(Math.max(0, num(simD.balance) - lump), num(simD.rate), pay + extraM);
+    const fee = lump * num(simD.prepayFee) / 100;
+    sim = `<div class="card"><h2>중도상환 시뮬레이션</h2>
+      <label class="f">대출 선택</label><select id="simDebt">${ds.map(d => `<option value="${d.id}" ${d.id === simD.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>
+      <div class="grid k4"><div><label class="f">지금 한 번에 갚을 금액</label><input id="simLump" inputmode="numeric" value="${lump || ''}" placeholder="0"></div><div><label class="f">매달 추가 상환액</label><input id="simExtraM" inputmode="numeric" value="${extraM || ''}" placeholder="0"></div></div>
+      ${simD.method === '만기일시' ? '<div class="hint">만기일시상환은 매달 이자만 내므로, 중도상환하면 그만큼 이자가 줄어요: 연 ' + wonShort(lump * num(simD.rate) / 100) + ' 절감</div>' : (isFinite(base.months) ? `<div class="grid k4" style="margin-top:12px">
+        <div class="kpi"><div class="muted">상환 기간</div><div class="v">${Math.ceil(base.months / 12 * 10) / 10}년 → ${Math.ceil(after.months / 12 * 10) / 10}년</div></div>
+        <div class="kpi"><div class="muted">남은 총이자</div><div class="v">${wonShort(base.interest)} → ${wonShort(after.interest)}</div></div>
+        <div class="kpi"><div class="muted">이자 절감 (수수료 차감)</div><div class="v pos">${wonShort(base.interest - after.interest - fee)}</div></div></div>
+        <div class="muted" style="margin-top:6px">월 상환액 ${wonShort(pay)} 기준. 중도상환수수료 ${esc(simD.prepayFee || 0)}% 반영. 실제 금액은 은행 계산과 다를 수 있어요.</div>` : '<div class="warnbox">월 상환액이 이자보다 적어 계산할 수 없어요.</div>')}
+    </div>`;
+  }
+  return `<div class="card hero"><div class="flex"><div class="sp"><div class="muted">총 부채</div><div class="big">${won(tot)}</div></div><button class="primary sm" data-act="add" data-c="debts">+ 대출 추가</button></div>
+    <div class="grid k4" style="margin-top:8px"><div class="kpi"><div class="muted">월 상환액</div><div class="v">${wonShort(monthly)}</div></div><div class="kpi"><div class="muted">이번 달 이자(추정)</div><div class="v">${wonShort(intMonth)}</div></div><div class="kpi"><div class="muted">가중평균 금리</div><div class="v">${pct(tot ? sum(ds, d => num(d.balance) * num(d.rate)) / tot : 0, 2)}</div></div></div></div>
+  <div class="card">${ds.map(d => { const paid = num(d.principal) ? (1 - num(d.balance) / num(d.principal)) * 100 : 0; return `<div class="row click" data-act="edit" data-c="debts" data-id="${d.id}"><div class="ico">🏛</div><div class="grow"><div class="t">${esc(d.name)}</div><div class="muted">${esc(d.lender)} · ${esc(d.kind)} · 연 ${esc(d.rate)}% · ${esc(d.method)}${d.endDate ? ' · 만기 ' + esc(d.endDate) : ''}</div>${progress(paid, 'ok')}<div class="muted" style="font-size:12px">${pct(paid, 0)} 상환 · 월 ${wonShort(debtPayment(d))}</div></div><div class="amt">${won(num(d.balance))}</div></div>`; }).join('') || '<div class="empty">등록된 대출이 없어요</div>'}</div>
+  ${sim}`;
+};
+
+/* ===== 목표 ===== */
+VIEWS.goals = () => {
+  const gs = live('goals');
+  const ci = { p: num(S.sub.ciP), m: num(S.sub.ciM), r: S.sub.ciR !== undefined ? num(S.sub.ciR) : 5, y: S.sub.ciY !== undefined ? num(S.sub.ciY) : 10 };
+  let fv = ci.p, rows = ''; const r = ci.r / 1200;
+  for (let yr = 1; yr <= Math.min(50, ci.y); yr++) { for (let k = 0; k < 12; k++) fv = fv * (1 + r) + ci.m; const princ = ci.p + ci.m * 12 * yr; if (yr <= 5 || yr % 5 === 0 || yr === ci.y) rows += `<tr><td>${yr}년</td><td>${wonShort(princ)}</td><td>${wonShort(fv)}</td><td class="pos">${wonShort(fv - princ)}</td></tr>`; }
+  return `<div class="flex" style="margin-bottom:12px"><span class="sp"></span><button class="primary sm" data-act="add" data-c="goals">+ 목표 추가</button></div>
+  <div class="grid">${gs.map(g => {
+    const acc = byId('accounts', g.account), cur = acc ? num(acc.balance) : num(g.current), tg = num(g.target), p = tg ? cur / tg * 100 : 0;
+    const m = fvMonths(cur, tg, num(g.monthly), num(g.rate));
+    const due = isFinite(m) ? (() => { const d = new Date(); d.setMonth(d.getMonth() + m); return `${d.getFullYear()}년 ${d.getMonth() + 1}월`; })() : '도달 어려움';
+    const late = g.deadline && isFinite(m) && monthsLeft(g.deadline) < m;
+    const needM = g.deadline ? (() => { const n = monthsLeft(g.deadline); if (!n) return 0; const rr = num(g.rate) / 1200; const fvCur = cur * Math.pow(1 + rr, n); const rem = tg - fvCur; return rem <= 0 ? 0 : rr ? rem * rr / (Math.pow(1 + rr, n) - 1) : rem / n; })() : 0;
+    return `<div class="card click" data-act="edit" data-c="goals" data-id="${g.id}"><h2>${esc(g.icon || '🎯')} ${esc(g.name)}<span class="sp"></span><span class="tag ${p >= 100 ? 'g' : late ? 'r' : 'b'}">${p >= 100 ? '달성' : late ? '기한 내 어려움' : '진행 중'}</span></h2>
+      <div class="flex"><b class="sp" style="font-size:20px">${pct(p, 0)}</b><span class="muted">${wonShort(cur)} / ${wonShort(tg)}</span></div>${progress(p, p >= 100 ? 'ok' : '')}
+      <div class="muted" style="margin-top:8px">매달 ${wonShort(num(g.monthly))} · 연 ${esc(g.rate || 0)}% 가정 → 예상 달성 ${due}${g.deadline ? `<br>목표일 ${esc(g.deadline)}까지 맞추려면 매달 ${wonShort(needM)}` : ''}${acc ? `<br>연결 계좌: ${esc(acc.name)} (잔액 자동 반영)` : ''}</div></div>`;
+  }).join('') || '<div class="card empty">비상금, 내 집 마련, 은퇴자금 같은 목표를 만들어 보세요</div>'}</div>
+  <div class="card" style="margin-top:12px"><h2>복리 계산기</h2>
+    <div class="grid k4"><div><label class="f">초기 금액</label><input class="ci" data-k="ciP" inputmode="numeric" value="${ci.p || ''}" placeholder="0"></div><div><label class="f">매달 적립</label><input class="ci" data-k="ciM" inputmode="numeric" value="${ci.m || ''}" placeholder="0"></div><div><label class="f">연 수익률(%)</label><input class="ci" data-k="ciR" inputmode="decimal" value="${ci.r}"></div><div><label class="f">기간(년)</label><input class="ci" data-k="ciY" inputmode="numeric" value="${ci.y}"></div></div>
+    <div class="tbl" style="margin-top:10px"><table><tr><th>기간</th><th>원금</th><th>평가금액</th><th>수익</th></tr>${rows}</table></div>
+  </div>`;
+};
+
+/* ===== 정기결제 ===== */
+VIEWS.subs = () => {
+  const ss = live('subs').map(s => Object.assign({}, s, { _next: nextDue(s) })).sort((a, b) => a._next < b._next ? -1 : 1);
+  const m = sum(ss, monthlyEq);
+  const byCat = {}; ss.forEach(s => byCat[s.category || '기타'] = (byCat[s.category || '기타'] || 0) + monthlyEq(s));
+  return `<div class="grid"><div class="card hero"><div class="flex"><div class="sp"><div class="muted">매달 고정으로 나가는 돈</div><div class="big">${won(m)}</div><div class="muted">1년이면 ${wonShort(m * 12)}</div></div><button class="primary sm" data-act="add" data-c="subs">+ 추가</button></div></div>
+    <div class="card"><h2>종류별</h2>${donut(Object.entries(byCat).map(([k, v], i) => ({ label: k, v, color: PALETTE[i % PALETTE.length] })), 120)}</div></div>
+  <div class="card" style="margin-top:12px"><h2>다음 결제일 순</h2>${ss.map(s => `<div class="row click" data-act="edit" data-c="subs" data-id="${s.id}"><div class="ico">${{ '구독': '📺', '보험': '🛡', '통신': '📱', '공과금': '💡', '회비': '🏋' }[s.category] || '🔁'}</div><div class="grow"><div class="t">${esc(s.name)}</div><div class="muted">${esc(s.category)} · ${s.cycle === '연' ? '매년' : '매월'} · ${esc(s._next)}${s.method ? ' · ' + esc(methodLabel(s.method)) : ''}</div></div><div class="amt">${won(num(s.amount))}<div class="muted">${dday(s._next)}</div></div></div>`).join('') || '<div class="empty">구독, 통신비, 보험료 같은 고정지출을 등록해 보세요</div>'}</div>`;
+};
+
+/* ===== 보험·연금 ===== */
+VIEWS.ins = () => {
+  const st = S.db.settings, is = live('ins');
+  const cover = is.filter(i => !['연금저축', 'IRP', 'ISA'].includes(i.kind));
+  const tax = is.filter(i => ['연금저축', 'IRP', 'ISA'].includes(i.kind));
+  const ps = sum(tax.filter(i => i.kind === '연금저축'), i => num(i.ytd)), irp = sum(tax.filter(i => i.kind === 'IRP'), i => num(i.ytd)), isa = sum(tax.filter(i => i.kind === 'ISA'), i => num(i.ytd));
+  const L = st.limits, psC = Math.min(ps, L.pension), totC = Math.min(psC + irp, L.pensionIrp), rate = st.taxLow ? 16.5 : 13.2;
+  return `<div class="grid"><div class="card hero"><div class="flex"><div class="sp"><div class="muted">월 보험료 합계</div><div class="big">${won(sum(cover, i => num(i.premium)))}</div><div class="muted">${cover.length}개 보험</div></div><button class="primary sm" data-act="add" data-c="ins">+ 추가</button></div></div>
+    <div class="card"><h2>올해 절세 계좌 현황</h2>
+      <div class="flex"><span class="sp">연금저축 + IRP 세액공제 대상</span><b>${wonShort(psC + irp)} / ${wonShort(L.pensionIrp)}</b></div>${progress((psC + irp) / L.pensionIrp * 100, (psC + irp) >= L.pensionIrp ? 'ok' : '')}
+      <div class="muted" style="margin-top:4px">연금저축 ${wonShort(ps)} (한도 ${wonShort(L.pension)}) · IRP ${wonShort(irp)}</div>
+      <div class="hint">예상 세액공제: <b>${wonShort(totC * rate / 100)}</b> (공제율 ${rate}% · 한도까지 ${wonShort(Math.max(0, L.pensionIrp - totC))} 더 넣으면 ${wonShort(Math.max(0, L.pensionIrp - totC) * rate / 100)} 추가 공제)</div>
+      <div class="flex" style="margin-top:12px"><span class="sp">ISA 올해 납입</span><b>${wonShort(isa)} / ${wonShort(L.isa)}</b></div>${progress(isa / L.isa * 100)}
+      <div class="muted" style="margin-top:6px;font-size:12px">한도·공제율은 기본값이며 세법 변경 시 설정에서 고칠 수 있어요. 공제율 기준(총급여 5,500만원 이하 여부)도 설정에서 바꿔요.</div>
+    </div></div>
+  <div class="card" style="margin-top:12px"><h2>보험</h2>${cover.map(i => `<div class="row click" data-act="edit" data-c="ins" data-id="${i.id}"><div class="ico">🛡</div><div class="grow"><div class="t">${esc(i.name)}</div><div class="muted">${esc(i.insurer)} · ${esc(i.kind)}${i.end ? ' · 만기 ' + esc(i.end) : ''}</div>${i.coverage ? `<div class="muted" style="margin-top:3px;white-space:pre-line">${esc(i.coverage)}</div>` : ''}</div><div class="amt">${won(num(i.premium))}<div class="muted">/월</div></div></div>`).join('') || '<div class="empty">가입한 보험의 보장 내용과 만기를 정리해 보세요</div>'}</div>
+  <div class="card"><h2>연금·절세 계좌</h2>${tax.map(i => `<div class="row click" data-act="edit" data-c="ins" data-id="${i.id}"><div class="ico">👵</div><div class="grow"><div class="t">${esc(i.name)}</div><div class="muted">${esc(i.insurer)} · ${esc(i.kind)} · 월 ${wonShort(num(i.premium))}</div></div><div class="amt">${wonShort(num(i.ytd))}<div class="muted">올해 납입</div></div></div>`).join('') || '<div class="empty">연금저축·IRP·ISA를 등록하면 세액공제를 계산해 드려요</div>'}</div>`;
+};
+
+/* ===== 동기화·설정 ===== */
+VIEWS.settings = () => {
+  const st = S.db.settings, dev = deviceInfo(), last = localStorage.getItem(LS_SYNC), bk = localStorage.getItem(LS_BACKUP);
+  let bkInfo = ''; try { if (bk) bkInfo = new Date(JSON.parse(bk).meta.backupAt).toLocaleString('ko-KR'); } catch (e) {}
+  return `${odCard()}<div class="card"><h2>🔄 파일로 동기화 (수동)</h2>
+    <div class="muted">서버 없이 암호화된 파일을 직접 옮겨서 맞춰요. 파일은 비밀번호 없이는 열 수 없어서 카톡·드라이브·케이블 어디로 옮겨도 안전해요.</div>
+    <div class="hint">① 이 기기에서 <b>내보내기</b> → ② 파일을 다른 기기로 전송 → ③ 그 기기에서 <b>동기화 가져오기</b>. 항목별로 합쳐지고, 합치기 전 상태는 자동 백업돼요.</div>
+    <div class="flex" style="margin-top:10px"><button class="primary" data-act="export">📤 내보내기 (.vault)</button><button data-act="import">📥 동기화 가져오기</button></div>
+    <div class="muted" style="margin-top:10px">이 기기 이름: <b>${esc(dev.label)}</b> <button class="ghost sm" data-act="devLabel">변경</button> · 마지막 동기화: ${last ? new Date(+last).toLocaleString('ko-KR') : '없음'}</div>
+    ${bk ? `<div class="flex" style="margin-top:10px"><span class="muted sp">병합 전 백업: ${esc(bkInfo)}</span><button class="sm danger" data-act="restoreBackup">백업으로 되돌리기</button></div>` : ''}
+  </div>
+  <div class="grid">
+  <div class="card"><h2>🔐 보안</h2>
+    <label class="f">자동 잠금 (분, 0이면 끔)</label><input class="set" data-k="autoLock" inputmode="numeric" value="${esc(st.autoLock)}">
+    <div class="muted" style="margin-top:6px">비밀번호 5회 이상 틀리면 대기 시간이 점점 늘어나요.</div>
+    <div class="flex" style="margin-top:12px"><button data-act="changePw">마스터 비밀번호 변경</button></div>
+    <div class="muted" style="margin-top:12px;font-size:12px">AES-256-GCM 암호화 · PBKDF2-SHA256 ${KDF_ITER.toLocaleString()}회 · 외부 통신 차단(CSP)</div>
+  </div>
+  <div class="card"><h2>⚙️ 계산 기준</h2>
+    <label class="f">환율 (1단위당 원) · ${st.fxAt ? esc(st.fxSrc) + ' ' + ago(st.fxAt) + ' 업데이트' : '직접 입력값'}</label>
+    <div class="flex">${['USD', 'JPY', 'EUR'].map(c => `<div style="flex:1;min-width:90px"><div class="muted" style="font-size:12px">${c}</div><input class="setfx" data-k="${c}" inputmode="decimal" value="${esc(Math.round(num(st.fxRates[c]) * 100) / 100)}"></div>`).join('')}</div>
+    <label class="f">리밸런싱 알림 기준 (±%p)</label><input class="set" data-k="rebalBand" inputmode="decimal" value="${esc(st.rebalBand)}">
+    <label class="f">월 전체 예산 (원)</label><input class="set" data-k="monthlyBudget" inputmode="numeric" value="${esc(st.monthlyBudget)}">
+    <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="setc" data-k="taxLow" ${st.taxLow ? 'checked' : ''} style="width:auto"> 총급여 5,500만원 이하 (연금 공제율 16.5%)</label>
+    <label class="f">연금저축 공제 한도 / 연금저축+IRP 합산 한도 / ISA 연 납입 한도</label>
+    <div class="flex"><input class="setl" data-k="pension" style="flex:1" value="${esc(st.limits.pension)}"><input class="setl" data-k="pensionIrp" style="flex:1" value="${esc(st.limits.pensionIrp)}"><input class="setl" data-k="isa" style="flex:1" value="${esc(st.limits.isa)}"></div>
+  </div>
+  <div class="card" style="grid-column:1/-1"><h2>📈 시세·환율 연동</h2>
+    <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="setq" data-k="enabled" ${st.quotes.enabled ? 'checked' : ''} style="width:auto"> <b>시세 연동 사용</b></label>
+    <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="setq" data-k="auto" ${st.quotes.auto ? 'checked' : ''} style="width:auto"> 잠금 해제할 때 자동으로 업데이트</label>
+    <div class="hint">밖으로 보내는 것은 <b>종목코드·통화코드</b>(그리고 아래 키)뿐이에요. 금액, 수량, 계좌 같은 내 데이터는 절대 전송하지 않아요. 연결할 수 있는 주소는 아래 9곳으로 고정돼 있어요.</div>
+    <div class="tbl"><table>
+      <tr><th>대상</th><th style="text-align:left">출처</th><th>갱신</th></tr>
+      <tr><td>환율 USD·JPY·EUR</td><td>Frankfurter(ECB) / ExchangeRate-API</td><td>하루 1회 기준환율</td></tr>
+      <tr><td>암호화폐 (BTC 등)</td><td>업비트 공개 시세</td><td>실시간</td></tr>
+      <tr><td>해외주식·ETF</td><td>Finnhub (무료 키)</td><td>실시간</td></tr>
+      <tr><td>국내주식·ETF·코스피/코스닥</td><td>공공데이터포털 금융위원회 (무료 키)</td><td>전 영업일 종가</td></tr>
+      <tr><td>미 국채금리·달러인덱스</td><td>DBnomics (미 연준 자료)</td><td>수일 지연</td></tr>
+      <tr><td>미 경제지표 실제치</td><td>미 노동통계국(BLS)</td><td>발표 직후</td></tr>
+      <tr><td>WTI 원유 (그래프)</td><td>미 에너지정보청 EIA (무료 키)</td><td>수일 지연</td></tr>
+      <tr><td>금 (그래프)</td><td>KRX 금시장(공공데이터 키) / 없으면 PAXG(CoinGecko)</td><td>전 영업일</td></tr>
+    </table></div>
+    <label class="f">Finnhub API 키 (finnhub.io 무료 가입)</label><input type="password" class="setqs" data-k="finnhubKey" value="${esc(st.quotes.finnhubKey)}" autocomplete="off">
+    <label class="f">공공데이터포털 인증키 · 일반 인증키(Decoding) (data.go.kr에서 주식시세정보·증권상품시세정보·지수시세정보 각각 활용신청)</label><input type="password" class="setqs" data-k="dataGoKey" value="${esc(st.quotes.dataGoKey)}" autocomplete="off">
+    <label class="f">Alpha Vantage 키 (alphavantage.co 무료 등록 · WTI 원유 그래프 자동 갱신, 추천)</label><input type="password" class="setqs" data-k="avKey" value="${esc(st.quotes.avKey || '')}" autocomplete="off">
+    <label class="f">EIA API 키 (선택 · eia.gov 접속이 될 때만)</label><input type="password" class="setqs" data-k="eiaKey" value="${esc(st.quotes.eiaKey || '')}" autocomplete="off">
+    <div class="muted" style="margin-top:6px;font-size:12px">금 그래프를 원화(KRX 금시장)로 보려면 data.go.kr에서 "금융위원회_일반상품시세정보"도 활용신청해 주세요.</div>
+    <div class="muted" style="margin-top:6px;font-size:12px">키는 장부 안에 암호화되어 저장되고, 동기화하면 다른 기기에도 함께 옮겨져요.</div>
+    <div class="flex" style="margin-top:12px"><button data-act="testQuotes">연결 테스트</button>${st.quotes.enabled ? '<button class="primary" data-act="refreshQuotes">지금 업데이트</button>' : ''}</div>
+    ${S.lastQuote ? `<div class="muted" style="margin-top:10px;white-space:pre-line">${esc(S.lastQuote)}</div>` : ''}
+  </div>
+  <div class="card"><h2>📁 데이터</h2>
+    <div class="muted" style="margin-bottom:8px">데이터 구조 v${schemaOf(S.db)} · 앱이 지원하는 구조 v${SCHEMA_VERSION}${S.readOnly ? ' · <b>읽기 전용</b>' : ''}</div>
+    <div class="flex"><button data-act="csv">가계부 CSV 내보내기</button><button data-act="csvAll">전체 목록 CSV</button></div>
+    <div class="warnbox">CSV는 <b>암호화되지 않은</b> 파일이에요. 엑셀 분석용으로만 쓰고 사용 후 지워 주세요.</div>
+    <div class="flex" style="margin-top:10px"><button class="danger" data-act="wipe">이 기기의 장부 전체 삭제</button></div>
+  </div></div>`;
+};
+
+/* ---------- 폼 정의 ---------- */
+const FORMS = {
+  accounts: { title: '계좌', fields: [
+    ['name', '계좌 별칭', 'text', { req: 1, ph: '예: 월급통장' }], ['bank', '은행·증권사', 'text'], ['number', '계좌번호', 'text', { ph: '000-000-000000' }],
+    ['type', '종류', 'select', { opts: ACC_TYPES }], ['cur', '통화', 'select', { opts: CURS }], ['purpose', '용도', 'text', { ph: '예: 생활비, 비상금, 카드대금' , chips: ['생활비', '비상금', '월급', '카드대금', '저축', '투자', '공과금'] }],
+    ['balance', '잔액 (해당 통화 금액)', 'number'], ['rate', '금리 (%)', 'number'], ['maturity', '만기일', 'date'],
+    ['inPortfolio', '포트폴리오 비중 계산에 포함 (증권 예수금, 달러 예금 등)', 'check'], ['pcls', '포함 시 자산군', 'select', { opts: ['현금성'].concat(CLS.filter(c => c !== '현금성')) }], ['memo', '메모', 'textarea']] },
+  cards: { title: '카드', fields: [
+    ['name', '카드 이름', 'text', { req: 1 }], ['issuer', '카드사', 'text'], ['kind', '종류', 'select', { opts: ['신용', '체크'] }], ['last4', '카드번호 끝 4자리', 'text'], ['expiry', '유효기간 (MM/YY)', 'text'],
+    ['minSpend', '전월실적 기준 (원)', 'money'], ['payDay', '결제일 (일)', 'number'], ['linkedAccount', '출금 계좌', 'select', { opts: () => accountOptions() }],
+    ['annualFee', '연회비 (원)', 'money'], ['feeMonth', '연회비 청구월', 'number'],
+    ['benefits', '혜택 (한 줄에 하나씩)', 'textarea', { ph: '스타벅스 50% 할인 (월 1만원)\n주유 리터당 60원\n넷플릭스 30% 청구할인' }], ['memo', '메모', 'textarea']] },
+  assets: { title: '기타 자산', fields: [['name', '이름', 'text', { req: 1 }], ['category', '분류', 'select', { opts: ASSET_CATS }], ['value', '평가금액 (원)', 'money'], ['memo', '메모', 'textarea']] },
+  holdings: { title: '보유 종목', fields: [
+    ['name', '종목명', 'text', { req: 1 }], ['ticker', '종목코드·티커', 'text', { ph: '국내 005930 · 해외 VOO · 코인 BTC' }], ['cls', '자산군', 'select', { opts: CLS }], ['cur', '거래 통화', 'select', { opts: CURS }],
+    ['qty', '수량', 'number'], ['avg', '평균 매수가 (거래 통화)', 'number'], ['price', '현재가 (거래 통화)', 'number'], ['priceMode', '현재가', 'select', { opts: [['auto', '시세 연동으로 자동 갱신'], ['manual', '직접 입력 (연동 안 함)']] }], ['account', '보관 계좌', 'select', { opts: () => accountOptions() }], ['memo', '메모', 'textarea']] },
+  tx: { title: '내역', fields: [
+    ['type', '구분', 'seg', { opts: ['지출', '수입', '이체'] }], ['amount', '금액 (원)', 'money', { req: 1, big: 1 }], ['date', '날짜', 'date'],
+    ['category', '카테고리', 'chips', { opts: f => (f.type === '수입' ? INC_CATS : f.type === '이체' ? ['저축', '투자', '카드대금', '계좌이동', '기타'] : EXP_CATS) }],
+    ['memo', '내용', 'text', { ph: '예: 점심, 스타벅스' }], ['method', '결제수단', 'select', { opts: () => methodOptions() }]] },
+  debts: { title: '대출', fields: [
+    ['name', '이름', 'text', { req: 1 }], ['lender', '금융기관', 'text'], ['kind', '종류', 'select', { opts: ['주택담보대출', '전세자금대출', '신용대출', '마이너스통장', '학자금대출', '자동차할부', '기타'] }],
+    ['principal', '최초 대출금 (원)', 'money'], ['balance', '남은 원금 (원)', 'money'], ['rate', '금리 (%)', 'number'], ['method', '상환 방식', 'select', { opts: ['원리금균등', '원금균등', '만기일시'] }],
+    ['startDate', '시작일', 'date'], ['endDate', '만기일', 'date'], ['monthlyPay', '월 상환액 (비우면 자동 계산)', 'money'], ['payDay', '상환일 (일)', 'number'], ['prepayFee', '중도상환수수료 (%)', 'number'], ['memo', '메모', 'textarea']] },
+  goals: { title: '목표', fields: [
+    ['icon', '아이콘', 'chips', { opts: ['🎯', '🛟', '🏠', '🚗', '✈️', '💍', '👶', '👵', '🎓'] }], ['name', '목표 이름', 'text', { req: 1 }], ['target', '목표 금액 (원)', 'money'],
+    ['account', '연결 계좌 (잔액 자동 반영)', 'select', { opts: () => accountOptions() }], ['current', '현재 모은 금액 (계좌 미연결 시)', 'money'],
+    ['monthly', '매달 적립액 (원)', 'money'], ['rate', '기대 연수익률 (%)', 'number'], ['deadline', '목표일', 'date']] },
+  subs: { title: '정기결제', fields: [
+    ['name', '이름', 'text', { req: 1 }], ['category', '종류', 'chips', { opts: ['구독', '통신', '보험', '공과금', '회비', '기타'] }], ['amount', '금액 (원)', 'money'],
+    ['cycle', '주기', 'seg', { opts: ['월', '연'] }], ['nextDate', '다음 결제일', 'date'], ['method', '결제수단', 'select', { opts: () => methodOptions() }], ['memo', '메모', 'textarea']] },
+  ins: { title: '보험·연금', fields: [
+    ['name', '상품명', 'text', { req: 1 }], ['insurer', '회사', 'text'], ['kind', '종류', 'select', { opts: ['실손', '건강·암', '종신', '정기', '자동차', '운전자', '화재', '저축성', '연금저축', 'IRP', 'ISA', '기타'] }],
+    ['premium', '월 납입액 (원)', 'money'], ['ytd', '올해 납입액 (연금·ISA)', 'money'], ['start', '가입일', 'date'], ['end', '만기일', 'date'],
+    ['coverage', '보장 내용', 'textarea', { ph: '암 진단비 3천만원\n입원 일당 3만원' }], ['memo', '메모', 'textarea']] }
+};
+
+/* ---------- 모달 ---------- */
+function openModal(html, onMount) {
+  $('#modalRoot').innerHTML = `<div class="modal-bg" data-act="closeBg"><div class="modal">${html}</div></div>`;
+  onMount && onMount($('#modalRoot .modal'));
+}
+function closeModal() { $('#modalRoot').innerHTML = ''; }
+
+let formState = null;
+function openForm(c, id, preset) {
+  const def = FORMS[c], rec = id ? JSON.parse(JSON.stringify(byId(c, id))) : Object.assign(defaultsFor(c), preset || {});
+  formState = { c, id, rec };
+  drawForm();
+}
+function defaultsFor(c) {
+  const d = {};
+  FORMS[c].fields.forEach(([k, , t, o]) => { if (t === 'select' || t === 'seg') { const opts = typeof o.opts === 'function' ? o.opts({}) : o.opts; const f = opts[0]; d[k] = Array.isArray(f) ? f[0] : f; } });
+  if (c === 'tx') { d.type = '지출'; d.date = today(); d.category = '식비'; d.method = localStorage.getItem('mv_lastMethod') || ''; }
+  if (c === 'subs') { d.nextDate = today(); d.category = '구독'; d.cycle = '월'; }
+  if (c === 'goals') d.icon = '🎯';
+  if (c === 'holdings') { d.cur = 'KRW'; d.priceMode = 'auto'; }
+  if (c === 'accounts') { d.cur = 'KRW'; d.pcls = '현금성'; }
+  return d;
+}
+function drawForm() {
+  const { c, id, rec } = formState, def = FORMS[c];
+  const body = def.fields.map(([k, label, t, o = {}]) => {
+    const v = rec[k] ?? '';
+    const opts = o.opts ? (typeof o.opts === 'function' ? o.opts(rec) : o.opts) : [];
+    if (t === 'seg') return `<div class="seg" style="margin:6px 0 4px">${opts.map(x => `<button type="button" class="${v === x ? 'on' : ''}" data-act="fset" data-k="${k}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+    if (t === 'chips') return `<label class="f">${label}</label><div class="chips">${opts.map(x => `<button type="button" class="${v === x ? 'on' : ''}" data-act="fset" data-k="${k}" data-v="${esc(x)}">${c === 'tx' && EXP_ICON[x] ? EXP_ICON[x] + ' ' : ''}${esc(x)}</button>`).join('')}</div>`;
+    if (t === 'select') return `<label class="f">${label}</label><select name="${k}">${opts.map(x => { const [val, lab] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(val)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select>`;
+    if (t === 'check') return `<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="${k}" ${v ? 'checked' : ''} style="width:auto"> ${label}</label>`;
+    if (t === 'textarea') return `<label class="f">${label}</label><textarea name="${k}" placeholder="${esc(o.ph || '')}">${esc(v)}</textarea>`;
+    const type = t === 'money' ? 'text' : t;
+    const im = t === 'money' ? 'numeric' : t === 'number' ? 'decimal' : '';
+    const val = t === 'money' && v !== '' ? num(v).toLocaleString('ko-KR') : v;
+    return `<label class="f">${label}</label><input name="${k}" type="${type === 'number' ? 'text' : type}" ${im ? `inputmode="${im}"` : ''} ${t === 'money' ? 'data-money="1"' : ''} value="${esc(val)}" placeholder="${esc(o.ph || '')}" ${o.big ? 'style="font-size:22px;font-weight:700"' : ''}>${o.chips ? `<div class="chips">${o.chips.map(x => `<button type="button" data-act="fset" data-k="${k}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}`;
+  }).join('');
+  openModal(`<h3>${def.title} ${id ? '수정' : '추가'}</h3><form id="recForm">${body}
+    <div class="acts">${id ? '<button type="button" class="danger" data-act="delRec">삭제</button>' : ''}<button type="button" data-act="close">취소</button><button class="primary" type="submit">저장</button></div></form>`, m => {
+    const f = m.querySelector('#recForm');
+    f.addEventListener('submit', e => { e.preventDefault(); saveForm(); });
+    f.addEventListener('input', e => { if (e.target.dataset.money) { const raw = e.target.value.replace(/[^0-9.-]/g, ''); if (raw) e.target.value = num(raw).toLocaleString('ko-KR'); } });
+    const first = f.querySelector(c === 'tx' ? 'input[name=amount]' : 'input,select'); if (first && !id) setTimeout(() => first.focus(), 60);
+  });
+}
+function readForm() {
+  const f = $('#recForm'); if (!f) return;
+  FORMS[formState.c].fields.forEach(([k, , t]) => { const el = f.elements[k]; if (el && t === 'check') formState.rec[k] = el.checked; else if (el) formState.rec[k] = (t === 'money' || t === 'number') ? (el.value.trim() === '' ? '' : num(el.value)) : el.value; });
+}
+function saveForm() {
+  readForm();
+  const { c, rec } = formState, def = FORMS[c];
+  for (const [k, label, , o = {}] of def.fields) if (o.req && (rec[k] === '' || rec[k] === undefined || rec[k] === 0)) return toast(label + '을(를) 입력해 주세요');
+  if (c === 'tx' && rec.method) localStorage.setItem('mv_lastMethod', rec.method);
+  if (c === 'holdings') { const old = formState.id && byId('holdings', formState.id); if (!old || num(old.price) !== num(rec.price)) { rec.priceAt = now(); rec.priceSrc = '직접'; } }
+  upsert(c, rec);
+  closeModal(); render(); toast('저장했어요');
+}
+
+function askPassword(title, desc) {
+  return new Promise(res => {
+    openModal(`<h3>${esc(title)}</h3><div class="muted">${esc(desc || '')}</div><form id="pwForm"><input type="password" id="pwAsk" style="margin-top:12px" autocomplete="current-password"><div class="acts"><button type="button" id="pwCancel">취소</button><button class="primary" type="submit">확인</button></div></form>`, m => {
+      m.querySelector('#pwForm').addEventListener('submit', e => { e.preventDefault(); const v = m.querySelector('#pwAsk').value; closeModal(); res(v); });
+      m.querySelector('#pwCancel').addEventListener('click', () => { closeModal(); res(null); });
+      setTimeout(() => m.querySelector('#pwAsk').focus(), 60);
+    });
+  });
+}
+function askValue(title, fields) { // fields: [{k,label,value}]
+  return new Promise(res => {
+    openModal(`<h3>${esc(title)}</h3><form id="valForm">${fields.map(f => `<label class="f">${esc(f.label)}</label><input name="${f.k}" value="${esc(f.value ?? '')}" ${f.num ? 'inputmode="decimal"' : ''}>`).join('')}<div class="acts"><button type="button" id="valCancel">취소</button><button class="primary" type="submit">저장</button></div></form>`, m => {
+      const f = m.querySelector('#valForm');
+      f.addEventListener('submit', e => { e.preventDefault(); const out = {}; fields.forEach(x => out[x.k] = f.elements[x.k].value); closeModal(); res(out); });
+      m.querySelector('#valCancel').addEventListener('click', () => { closeModal(); res(null); });
+    });
+  });
+}
+
+/* ---------- 동기화 (내보내기 / 가져오기 + 병합) ---------- */
+async function exportVault() {
+  await flush();
+  const dev = deviceInfo(), d = new Date();
+  const copy = Object.assign({}, S.db); delete copy.market; // 시장 데이터는 기기별 캐시라 동기화 파일에서 제외
+  const env = await seal(copy, S.key, S.salt, S.iter, { device: dev.label, deviceId: dev.id, exportedAt: now() });
+  const name = `자산_${dev.label}_${String(d.getFullYear()).slice(2)}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.vault`;
+  const blob = new Blob([JSON.stringify(env)], { type: 'application/octet-stream' });
+  localStorage.setItem(LS_SYNC, String(now()));
+  try {
+    const file = new File([blob], name, { type: 'application/octet-stream' });
+    if (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); toast('공유 창으로 보냈어요'); render(); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast('내보냈어요: ' + name); render();
+}
+
+let fileMode = 'merge';
+function pickFile(mode) { fileMode = mode; const fi = $('#fileIn'); fi.value = ''; fi.click(); }
+$('#fileIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  let env;
+  try { env = JSON.parse(await f.text()); if (env.fmt !== 'myvault') throw 0; } catch (x) { return toast('마이볼트 파일이 아니에요'); }
+  if (fileMode === 'init') return importInit(env);
+  // 같은 비밀번호면 바로 열기, 아니면 묻기
+  let remote = null;
+  const tryPw = async pw => { try { const k = await deriveKey(pw, unb64(env.kdf.salt), env.kdf.iter); return await open_(env, k); } catch (x) { return null; } };
+  if (S.pw) remote = await tryPw(S.pw);
+  if (!remote) { const pw = await askPassword('파일 비밀번호', '이 파일을 만든 기기의 마스터 비밀번호를 입력해 주세요.'); if (pw === null) return; remote = await tryPw(pw); }
+  if (!remote) return toast('비밀번호가 맞지 않아 파일을 열 수 없어요');
+  if (schemaOf(remote) > SCHEMA_VERSION) return toast('더 새 버전 앱에서 만든 파일이에요. 이 기기의 앱 파일을 먼저 최신으로 바꿔 주세요');
+  if (S.readOnly) return toast('읽기 전용 상태에서는 합칠 수 없어요');
+  migrate(remote); // 옛 버전 파일도 최신 구조로 변환 후 병합
+  startMerge(remote, env.meta || {});
+});
+
+async function importInit(env) {
+  const pw = await askPassword('파일 비밀번호', '파일을 만든 기기의 마스터 비밀번호를 입력해 주세요. 이 기기에서도 같은 비밀번호를 쓰게 돼요.');
+  if (pw === null) return;
+  try {
+    const salt = unb64(env.kdf.salt), key = await deriveKey(pw, salt, env.kdf.iter), db = await open_(env, key);
+    if (schemaOf(db) > SCHEMA_VERSION) return toast('더 새 버전 앱에서 만든 파일이에요. 앱 파일을 최신으로 바꿔 주세요');
+    localStorage.setItem(LS_SYNC, String(now()));
+    startSession(db, key, salt, env.kdf.iter, pw); await flush(); toast('다른 기기의 장부를 불러왔어요');
+  } catch (x) { toast('비밀번호가 맞지 않아요'); }
+}
+
+// 항목 단위 병합: ID 기준, 수정 시각이 더 최근인 쪽 채택, 삭제 표시 존중
+function computeMerge(local, remote, lastSync) {
+  const plan = { added: [], updated: [], deleted: [], conflicts: [], keep: 0 };
+  const strip = r => { const o = Object.assign({}, r); delete o.updatedAt; return JSON.stringify(o); };
+  const stripQ = r => { const o = Object.assign({}, r); ['updatedAt', 'price', 'priceAt', 'priceSrc'].forEach(k => delete o[k]); return JSON.stringify(o); }; // 시세만 다른 경우는 충돌로 보지 않음
+  COLLS.forEach(c => {
+    const lm = new Map((local[c] || []).map(r => [r.id, r]));
+    (remote[c] || []).forEach(r => {
+      const l = lm.get(r.id);
+      if (!l) { plan[r.deleted ? 'deleted' : 'added'].push({ c, r }); return; }
+      if (strip(l) === strip(r)) return;
+      // 양쪽 모두 마지막 동기화 이후 수정됐다면 충돌로 보고 사용자에게 선택권
+      if (lastSync && l.updatedAt > lastSync && r.updatedAt > lastSync && !l.deleted && !r.deleted && !(c === 'holdings' && stripQ(l) === stripQ(r))) { plan.conflicts.push({ c, l, r, pick: r.updatedAt > l.updatedAt ? 'r' : 'l' }); return; }
+      if (r.updatedAt > l.updatedAt) plan[r.deleted ? 'deleted' : 'updated'].push({ c, r, l });
+      else plan.keep++;
+    });
+  });
+  const ls = local.settings || {}, rs = remote.settings || {};
+  plan.settings = (rs.updatedAt || 0) > (ls.updatedAt || 0) ? rs : null;
+  return plan;
+}
+function applyMerge(db, plan) {
+  const put = (c, r) => { const arr = db[c], i = arr.findIndex(x => x.id === r.id); if (i >= 0) arr[i] = r; else arr.push(r); };
+  plan.added.forEach(x => put(x.c, x.r)); plan.updated.forEach(x => put(x.c, x.r)); plan.deleted.forEach(x => put(x.c, x.r));
+  plan.conflicts.forEach(x => put(x.c, x.pick === 'r' ? x.r : Object.assign({}, x.l, { updatedAt: Math.max(x.l.updatedAt, x.r.updatedAt) + 1 })));
+  if (plan.settings) db.settings = Object.assign(defaultSettings(), plan.settings);
+  return db;
+}
+const COLL_NAME = { accounts: '계좌', cards: '카드', assets: '기타자산', holdings: '종목', tx: '가계부', debts: '대출', goals: '목표', subs: '정기결제', ins: '보험·연금', snaps: '스냅샷' };
+function recSummary(c, r) {
+  const keys = { tx: ['date', 'type', 'category', 'amount', 'memo'], accounts: ['name', 'balance', 'purpose'], cards: ['name', 'minSpend'], holdings: ['name', 'qty', 'price'] }[c] || ['name', 'amount', 'balance', 'value', 'net'];
+  return keys.filter(k => r[k] !== undefined && r[k] !== '').map(k => `${k}: ${typeof r[k] === 'number' ? r[k].toLocaleString() : r[k]}`).join(' · ');
+}
+let mergeCtx = null;
+function startMerge(remote, meta) {
+  const lastSync = num(localStorage.getItem(LS_SYNC));
+  const plan = computeMerge(S.db, remote, lastSync);
+  mergeCtx = { remote, meta, plan };
+  const cnt = arr => { const o = {}; arr.forEach(x => o[x.c] = (o[x.c] || 0) + 1); return Object.entries(o).map(([c, n]) => `${COLL_NAME[c]} ${n}`).join(', ') || '없음'; };
+  const nothing = !plan.added.length && !plan.updated.length && !plan.deleted.length && !plan.conflicts.length && !plan.settings;
+  openModal(`<h3>동기화 미리보기</h3>
+    <div class="muted">보낸 기기: ${esc(meta.device || '알 수 없음')} · ${meta.exportedAt ? new Date(meta.exportedAt).toLocaleString('ko-KR') : ''}</div>
+    ${nothing ? '<div class="hint">이미 같은 내용이에요. 바뀔 것이 없어요.</div>' : `
+    <div class="row"><div class="grow">새 항목 추가</div><b>${plan.added.length}건</b></div><div class="muted">${cnt(plan.added)}</div>
+    <div class="row"><div class="grow">변경된 항목 (최신으로 교체)</div><b>${plan.updated.length}건</b></div><div class="muted">${cnt(plan.updated)}</div>
+    <div class="row"><div class="grow">삭제 반영</div><b>${plan.deleted.length}건</b></div>
+    ${plan.settings ? '<div class="row"><div class="grow">설정 변경</div><b>반영</b></div>' : ''}
+    ${plan.conflicts.length ? `<h3 style="margin-top:14px">양쪽에서 고친 항목 ${plan.conflicts.length}건</h3><div class="muted">어느 쪽을 남길지 골라 주세요. 기본값은 더 최근에 고친 쪽이에요.</div>
+      ${plan.conflicts.map((x, i) => `<div class="conf"><b>${COLL_NAME[x.c]}</b>
+        <label class="opt"><input type="radio" name="cf${i}" value="l" ${x.pick === 'l' ? 'checked' : ''} style="width:auto"><div><b>이 기기</b> <span class="muted">${new Date(x.l.updatedAt).toLocaleString('ko-KR')}</span><pre>${esc(recSummary(x.c, x.l))}</pre></div></label>
+        <label class="opt"><input type="radio" name="cf${i}" value="r" ${x.pick === 'r' ? 'checked' : ''} style="width:auto"><div><b>가져온 파일</b> <span class="muted">${new Date(x.r.updatedAt).toLocaleString('ko-KR')}</span><pre>${esc(recSummary(x.c, x.r))}</pre></div></label></div>`).join('')}` : ''}
+    <div class="muted" style="margin-top:10px">합치기 전 현재 상태는 자동으로 백업돼요.</div>`}
+    <div class="acts"><button type="button" data-act="close">${nothing ? '닫기' : '취소'}</button>${nothing ? '' : '<button class="primary" data-act="doMerge">합치기</button>'}</div>`);
+}
+async function doMerge() {
+  const { plan } = mergeCtx;
+  plan.conflicts.forEach((x, i) => { const el = document.querySelector(`input[name=cf${i}]:checked`); if (el) x.pick = el.value; });
+  // 병합 전 백업
+  await flush();
+  const cur = JSON.parse(localStorage.getItem(LS_VAULT)); cur.meta = Object.assign({}, cur.meta, { backupAt: now() });
+  localStorage.setItem(LS_BACKUP, JSON.stringify(cur));
+  applyMerge(S.db, plan);
+  localStorage.setItem(LS_SYNC, String(now()));
+  await flush();
+  closeModal(); render();
+  toast(`합쳤어요: 추가 ${plan.added.length} · 변경 ${plan.updated.length + plan.conflicts.length} · 삭제 ${plan.deleted.length}`);
+}
+async function restoreBackup() {
+  if (!confirm('병합 직전 상태로 되돌릴까요? 그 이후 입력한 내용은 사라져요.')) return;
+  const env = JSON.parse(localStorage.getItem(LS_BACKUP));
+  try { const k = await deriveKey(S.pw, unb64(env.kdf.salt), env.kdf.iter); const db = await open_(env, k); S.db = db; S.key = k; S.salt = unb64(env.kdf.salt); S.iter = env.kdf.iter; await flush(); localStorage.removeItem(LS_BACKUP); render(); toast('백업으로 되돌렸어요'); }
+  catch (e) { toast('백업을 열 수 없어요 (비밀번호가 바뀌었을 수 있어요)'); }
+}
+
+/* ---------- 원드라이브 자동 동기화 (선택 기능) ----------
+   - 기기에서 마스터 비밀번호로 암호화한 파일(.vault와 같은 형식)만 내 원드라이브의 앱 전용 폴더(앱/마이볼트)에 올림
+   - 마이크로소프트는 암호문만 보게 되고, 비밀번호는 어디에도 보내지 않음
+   - 권한은 Files.ReadWrite.AppFolder: 내 원드라이브의 다른 파일은 보지도 못함
+   - 앱을 https 주소로 열었을 때만 동작(파일을 직접 열면 로그인 창이 돌아올 곳이 없음) */
+const OD_CLIENT_ID = '';                  // 앱 등록 후 받은 '애플리케이션(클라이언트) ID'를 여기 넣어 두면 기기마다 입력할 필요가 없어요
+const OD_AUTH = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
+const OD_GRAPH = 'https://graph.microsoft.com/v1.0/me/drive/special/approot';
+const OD_FILE = 'myvault.vault', OD_SCOPE = 'Files.ReadWrite.AppFolder offline_access';
+const LS_OD = 'mv_od', LS_OD_CID = 'mv_od_cid', LS_OD_AUTH = 'mv_od_auth';
+const OD = { busy: false, again: false, status: '', err: '', timer: null, keyCache: new Map() };
+const odCid = () => OD_CLIENT_ID || localStorage.getItem(LS_OD_CID) || '';
+const odRedirect = () => location.origin + location.pathname;
+const odHttps = () => location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+function odState() { try { return JSON.parse(localStorage.getItem(LS_OD)) || {}; } catch (e) { return {}; } }
+function odSave(patch) { const s = Object.assign(odState(), patch); localStorage.setItem(LS_OD, JSON.stringify(s)); return s; }
+const odOn = () => !!odState().rt;
+const b64url = buf => b64(buf).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const sha256hex = async str => [...new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(str)))].map(b => b.toString(16).padStart(2, '0')).join('');
+function odSet(status, err) { OD.status = status; OD.err = err || ''; const el = $('#odBadge'); if (el) { el.textContent = odBadgeText(); el.title = OD.err; el.hidden = !odOn() && !OD.err; } }
+function odBadgeText() { const s = odState(); return OD.status === 'sync' ? '☁️ 동기화 중' : OD.status === 'login' ? '☁️ 다시 연결 필요' : OD.status === 'err' ? '☁️ 동기화 실패' : s.at ? `☁️ ${new Date(s.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}` : '☁️'; }
+
+async function odLogin(opts = {}) { // PKCE 로그인. 데스크톱은 팝업, 폰·홈화면 앱은 페이지 이동
+  const cid = odCid(); if (!cid) return toast('먼저 클라이언트 ID를 넣어 주세요');
+  if (!odHttps()) return toast('원드라이브는 앱을 https 주소로 열었을 때만 연결할 수 있어요');
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48))), state = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', te.encode(verifier)));
+  localStorage.setItem(LS_OD_AUTH, JSON.stringify({ verifier, state, then: opts.then || '', at: now() }));
+  const u = `${OD_AUTH}/authorize?client_id=${encodeURIComponent(cid)}&response_type=code&redirect_uri=${encodeURIComponent(odRedirect())}&scope=${encodeURIComponent(OD_SCOPE)}&code_challenge=${challenge}&code_challenge_method=S256&state=${state}${opts.silent ? '&prompt=none' : ''}`;
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches, mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+  if (!opts.silent && !standalone && !mobile) { const w = window.open(u, 'mvauth', 'width=480,height=680'); if (w) { localStorage.setItem(LS_OD_AUTH, JSON.stringify({ verifier, state, then: opts.then || '', at: now(), popup: true })); return; } }
+  if (S.key) await flush();
+  location.href = u; // 돌아오면 잠금 화면부터 다시 시작
+}
+async function odTokenReq(params) {
+  const r = await fetch(`${OD_AUTH}/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(Object.assign({ client_id: odCid(), scope: OD_SCOPE }, params)), credentials: 'omit', referrerPolicy: 'no-referrer' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) { const e = new Error(j.error_description ? String(j.error_description).split('\r\n')[0].slice(0, 120) : 'HTTP ' + r.status); e.code = j.error; throw e; }
+  odSave({ at_: j.access_token, exp: now() + (num(j.expires_in) - 120) * 1000, rt: j.refresh_token || odState().rt, rtAt: j.refresh_token ? now() : odState().rtAt });
+  return j.access_token;
+}
+async function odHandleRedirect() { // 로그인 창에서 돌아왔을 때(페이지 시작 시 한 번)
+  const p = new URLSearchParams(location.search); if (!p.has('state') || !(p.has('code') || p.has('error'))) return;
+  let a = null; try { a = JSON.parse(localStorage.getItem(LS_OD_AUTH)); } catch (e) {}
+  history.replaceState(null, '', location.pathname);
+  if (!a || a.state !== p.get('state')) return;
+  localStorage.removeItem(LS_OD_AUTH);
+  if (p.has('error')) { OD.loginErr = p.get('error') === 'login_required' || p.get('error') === 'interaction_required' ? '원드라이브에 다시 로그인해 주세요' : '원드라이브 로그인 실패: ' + (p.get('error_description') || p.get('error')).slice(0, 100); }
+  else { try { await odTokenReq({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: odRedirect(), code_verifier: a.verifier }); OD.justLoggedIn = a.then || 'sync'; odSave({ linked: true, authAt: now() }); } catch (e) { OD.loginErr = '원드라이브 연결 실패: ' + e.message; } }
+  if (a.popup) { window.close(); OD.closed = true; } // 팝업이면 닫히고, 원래 창이 저장소 변경을 보고 이어서 진행
+}
+async function odToken() {
+  const s = odState(); if (s.at_ && s.exp > now()) return s.at_;
+  if (!s.rt) { const e = new Error('연결 안 됨'); e.code = 'login'; throw e; }
+  try { return await odTokenReq({ grant_type: 'refresh_token', refresh_token: s.rt }); }
+  catch (e) { if (/invalid_grant|interaction_required|login_required/.test(e.code || '')) { odSave({ rt: '', at_: '' }); e.code = 'login'; } throw e; }
+}
+async function odFetch(url, opt = {}) {
+  const tok = await odToken();
+  const r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + tok }, opt.headers || {}), credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }));
+  if (r.status === 401) { odSave({ at_: '', exp: 0 }); }
+  return r;
+}
+async function odGetRemote() { // → null(파일 없음) | { eTag, env }
+  const r = await odFetch(`${OD_GRAPH}:/${OD_FILE}?select=eTag,size,lastModifiedDateTime,@microsoft.graph.downloadUrl`);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('원드라이브 응답 ' + r.status);
+  const m = await r.json(), dl = m['@microsoft.graph.downloadUrl'];
+  return { eTag: m.eTag, meta: m, load: async () => { const f = await fetch(dl, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); if (!f.ok) throw new Error('파일 받기 실패 ' + f.status); return f.json(); } };
+}
+async function odOpenEnv(env, pw) {
+  if (!env || env.fmt !== 'myvault') throw new Error('마이볼트 파일이 아니에요');
+  const ck = env.kdf.salt + ':' + env.kdf.iter;
+  let k = OD.keyCache.get(ck);
+  if (!k && S.key && S.salt && b64(S.salt) === env.kdf.salt && S.iter === env.kdf.iter) k = S.key;
+  if (!k) k = await deriveKey(pw, unb64(env.kdf.salt), env.kdf.iter);
+  const db = await open_(env, k); OD.keyCache.set(ck, k); return db;
+}
+const odStrip = db => { const c = Object.assign({}, db); delete c.market; return c; };
+
+async function odSync(reason) {
+  if (!odOn() || !S.key || S.readOnly || !navigator.onLine) return;
+  if (OD.busy) { OD.again = true; return; }
+  OD.busy = true; odSet('sync');
+  try {
+    for (let tries = 0; tries < 3; tries++) {
+      const st = odState(), rem = await odGetRemote();
+      let changed = 0;
+      if (rem && rem.eTag !== st.eTag) { // 다른 기기에서 바뀜 → 받아서 합치기
+        let remote; try { remote = await odOpenEnv(await rem.load(), S.pw); } catch (e) { throw new Error('원드라이브 파일을 이 비밀번호로 열 수 없어요. 다른 기기에서 비밀번호를 바꿨는지 확인해 주세요'); }
+        if (schemaOf(remote) > SCHEMA_VERSION) throw new Error('다른 기기의 앱이 더 새 버전이에요. 이 기기의 앱도 최신으로 바꿔 주세요');
+        migrate(remote);
+        const plan = computeMerge(S.db, remote, num(localStorage.getItem(LS_SYNC)));
+        changed = plan.added.length + plan.updated.length + plan.deleted.length + plan.conflicts.length + (plan.settings ? 1 : 0);
+        if (changed) {
+          await flush(); const cur = JSON.parse(localStorage.getItem(LS_VAULT)); cur.meta = Object.assign({}, cur.meta, { backupAt: now() }); localStorage.setItem(LS_BACKUP, JSON.stringify(cur));
+          applyMerge(S.db, plan); await flush();
+          if (!$('.modal')) render();
+          if (reason !== 'quiet') toast(`원드라이브에서 받아 합쳤어요: 추가 ${plan.added.length} · 변경 ${plan.updated.length + plan.conflicts.length} · 삭제 ${plan.deleted.length}`);
+        }
+        odSave({ eTag: rem.eTag, digest: await sha256hex(JSON.stringify(odStrip(remote))) });
+      }
+      const dig = await sha256hex(JSON.stringify(odStrip(S.db)));
+      if (rem && dig === odState().digest) { localStorage.setItem(LS_SYNC, String(now())); break; }
+      // 이 기기에 새 내용 → 암호화해서 올리기 (다른 기기가 먼저 올렸으면 412 → 다시 받아서 합치기)
+      const dev = deviceInfo(), env = await seal(odStrip(S.db), S.key, S.salt, S.iter, { device: dev.label, deviceId: dev.id, exportedAt: now() });
+      const h = { 'Content-Type': 'application/octet-stream' }; if (rem) h['If-Match'] = rem.eTag; else h['If-None-Match'] = '*';
+      const r = await odFetch(`${OD_GRAPH}:/${OD_FILE}:/content`, { method: 'PUT', headers: h, body: JSON.stringify(env) });
+      if (r.status === 412 || r.status === 409) continue;
+      if (!r.ok) throw new Error('올리기 실패 ' + r.status);
+      const m = await r.json(); odSave({ eTag: m.eTag, digest: dig }); localStorage.setItem(LS_SYNC, String(now()));
+      break;
+    }
+    odSave({ at: now() }); odSet('ok');
+  } catch (e) {
+    if (e.code === 'login') odSet('login', '원드라이브 연결이 만료됐어요. 다시 연결해 주세요'); else odSet('err', e.message);
+  } finally {
+    OD.busy = false;
+    if (S.tab === 'settings' && !$('.modal') && S.db) render();
+    if (OD.again) { OD.again = false; setTimeout(() => odSync('quiet'), 500); }
+  }
+}
+function odSchedule() { if (!odOn() || !S.key) return; clearTimeout(OD.timer); OD.timer = setTimeout(() => odSync('quiet'), 4000); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.key) odSync(); else if (document.visibilityState === 'hidden' && S.key && OD.timer) { clearTimeout(OD.timer); odSync('quiet'); } });
+setInterval(() => { if (document.visibilityState === 'visible' && S.key) odSync('quiet'); }, 90000);
+window.addEventListener('online', () => { if (S.key) odSync('quiet'); });
+window.addEventListener('storage', e => { if (e.key === LS_OD && S.key && odOn() && !OD.busy) { toast('원드라이브에 연결됐어요'); odSync(); } else if (e.key === LS_OD && !S.key && OD.pendingStart && odOn()) { OD.pendingStart = false; odStartFromCloud(); } });
+
+async function odStartFromCloud() { // 새 기기: 원드라이브의 장부로 시작
+  if (!odHttps()) return toast('앱을 https 주소로 열었을 때만 쓸 수 있어요');
+  if (!odCid()) { const c = prompt('앱 등록에서 받은 클라이언트 ID를 붙여 넣어 주세요'); if (!c) return; localStorage.setItem(LS_OD_CID, c.trim()); }
+  if (!odOn()) { OD.pendingStart = true; return odLogin({ then: 'start' }); }
+  try {
+    const rem = await odGetRemote(); if (!rem) return toast('원드라이브에 아직 장부가 없어요. 먼저 PC에서 원드라이브를 연결해 주세요');
+    const env = await rem.load();
+    const pw = await askPassword('마스터 비밀번호', '장부를 만든 기기의 마스터 비밀번호를 입력해 주세요. 이 기기에서도 같은 비밀번호를 쓰게 돼요.'); if (pw === null) return;
+    let db; try { db = await odOpenEnv(env, pw); } catch (e) { return toast('비밀번호가 맞지 않아요'); }
+    if (schemaOf(db) > SCHEMA_VERSION) return toast('더 새 버전 앱에서 만든 장부예요. 앱을 최신으로 바꿔 주세요');
+    localStorage.setItem(LS_SYNC, String(now()));
+    odSave({ eTag: rem.eTag, digest: await sha256hex(JSON.stringify(odStrip(db))) });
+    startSession(db, await deriveKey(pw, unb64(env.kdf.salt), env.kdf.iter), unb64(env.kdf.salt), env.kdf.iter, pw); await flush();
+    toast('원드라이브의 장부를 불러왔어요');
+  } catch (e) { toast(e.code === 'login' ? '원드라이브에 다시 로그인해 주세요' : '불러오기 실패: ' + e.message); }
+}
+function odAutoRelogin() { // 마이크로소프트가 브라우저 앱의 로그인 유지를 24시간으로 제한해서, 앱을 열 때 하루 한 번 조용히 다시 로그인(대개 화면 없이 바로 돌아옴)
+  const s = odState(); if (!s.linked || !odCid() || !odHttps() || !navigator.onLine || OD.loginErr || sessionStorage.getItem('mv_od_silent')) return false;
+  if (s.rt && now() - (s.authAt || 0) < 22 * 3600000) return false;
+  sessionStorage.setItem('mv_od_silent', '1'); odLogin({ silent: true }); return true;
+}
+function odDisconnect() { if (!confirm('이 기기에서 원드라이브 연결을 끊을까요? 원드라이브에 있는 파일과 이 기기의 장부는 그대로 남아요.')) return; localStorage.removeItem(LS_OD); OD.keyCache.clear(); odSet(''); render(); toast('연결을 끊었어요'); }
+
+function odCard() {
+  const s = odState(), https = odHttps(), cid = odCid();
+  const stTxt = !https ? '<div class="warnbox">지금은 파일을 직접 연 상태라 원드라이브를 쓸 수 없어요. 안내대로 앱을 https 주소(예: GitHub Pages)에 올려서 그 주소로 열어 주세요. 파일로 옮기는 동기화는 아래에서 계속 쓸 수 있어요.</div>'
+    : odOn() ? `<div class="row"><div class="grow"><div class="t">연결됨 ${OD.status === 'sync' ? '· 동기화 중…' : ''}</div><div class="muted">마지막 동기화 ${s.at ? new Date(s.at).toLocaleString('ko-KR') : '-'}</div></div><button class="sm" data-act="odSyncNow">지금 동기화</button></div>
+      ${OD.err ? `<div class="warnbox">${esc(OD.err)}</div>` : ''}
+      <div class="flex" style="margin-top:8px"><span class="muted sp" style="font-size:12px">값을 바꾸면 몇 초 뒤 자동으로 올리고, 앱을 열 때·화면으로 돌아올 때 받아서 합쳐요.</span><button class="sm ghost" data-act="odOff">연결 끊기</button></div>`
+    : `${OD.status === 'login' || OD.err ? `<div class="warnbox">${esc(OD.err || '연결이 만료됐어요')}</div>` : ''}
+      ${OD_CLIENT_ID ? '' : `<label class="f">애플리케이션(클라이언트) ID</label><input id="odCid" value="${esc(cid)}" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off">`}
+      <label class="f">리디렉션 URI (앱 등록 때 이 주소를 그대로 넣어 주세요)</label><input readonly value="${esc(odRedirect())}" data-act="selAll">
+      <div class="acts" style="justify-content:flex-start"><button class="primary" data-act="odConnect">원드라이브 연결</button></div>`;
+  return `<div class="card"><h2>☁️ 원드라이브 자동 동기화</h2>
+    <div class="muted">이 기기에서 마스터 비밀번호로 암호화한 파일만 내 원드라이브의 앱 전용 폴더(앱 › 마이볼트)에 올려요. 마이크로소프트도 내용을 볼 수 없고, 앱은 원드라이브의 다른 파일에 접근하지 못해요.</div>
+    ${stTxt}</div>`;
+}
+
+/* ---------- 시세·환율 연동 (선택 기능) ----------
+   - 사용자가 켰을 때만 동작. 요청에는 종목코드·통화코드·API 키만 들어가고 내 금액·수량은 절대 보내지 않음
+   - 쿠키·리퍼러 없이 요청. 연결 가능한 주소는 문서 맨 위 CSP에 5곳으로 고정 */
+async function getJSON(url, ms = 9000) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', mode: 'cors' });
+    if (!r.ok) {
+      let msg = 'HTTP ' + r.status;
+      try {
+        const j = JSON.parse(await r.text()), h = j.OpenAPI_ServiceResponse && j.OpenAPI_ServiceResponse.cmmMsgHeader;
+        if (h) msg += ' · ' + ({ SERVICE_KEY_IS_NOT_REGISTERED_ERROR: '등록되지 않은 키예요 (활용신청 승인 전이거나, 승인 후 반영까지 1~2시간 걸려요. 해당 API를 따로 신청했는지도 확인)', LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR: '하루 호출 한도 초과', NO_OPENAPI_SERVICE_ERROR: '서비스 주소 오류' }[h.errMsg] || h.returnAuthMsg || h.errMsg);
+        else if (j.error) msg += ' · ' + (/invalid api key/i.test(j.error) ? 'API 키가 올바르지 않아요' : /access/i.test(j.error) ? '무료 요금제에서 지원하지 않는 항목' : j.error);
+      } catch (x) { }
+      throw new Error(msg);
+    }
+    return await r.json();
+  } catch (e) { throw new Error(e.name === 'AbortError' ? '응답 시간 초과' : e.message === 'Failed to fetch' ? '연결 실패(인터넷 또는 차단)' : e.message); }
+  finally { clearTimeout(t); }
+}
+async function fetchFx() {
+  const want = ['USD', 'JPY', 'EUR'], inv = rates => { const o = {}; want.forEach(c => { if (rates && num(rates[c]) > 0) o[c] = 1 / num(rates[c]); }); return o; };
+  let err;
+  try { const j = await getJSON('https://api.frankfurter.dev/v1/latest?base=KRW&symbols=USD,JPY,EUR'); const o = inv(j.rates); if (o.USD) return { rates: o, src: 'ECB', date: j.date }; } catch (e) { err = e; }
+  try { const j = await getJSON('https://open.er-api.com/v6/latest/KRW'); const o = inv(j.rates); if (o.USD) return { rates: o, src: 'ExchangeRate-API', date: j.time_last_update_utc }; } catch (e) { err = e; }
+  throw err || new Error('환율 응답 오류');
+}
+async function fetchUpbit(symbols) { // → { BTC: {p, chg} }
+  const markets = [...new Set(symbols.map(s => 'KRW-' + s.toUpperCase()))], out = {};
+  const parse = arr => (arr || []).forEach(x => out[x.market.slice(4)] = { p: num(x.trade_price), chg: num(x.signed_change_rate) * 100 });
+  try { parse(await getJSON('https://api.upbit.com/v1/ticker?markets=' + encodeURIComponent(markets.join(',')))); }
+  catch (e) { for (const m of markets) { try { parse(await getJSON('https://api.upbit.com/v1/ticker?markets=' + encodeURIComponent(m))); } catch (x) { } } if (!Object.keys(out).length) throw e; }
+  return out;
+}
+async function fetchFinnhub(sym, key) { // → {p, chg}
+  const j = await getJSON(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(sym.toUpperCase())}&token=${encodeURIComponent(key)}`);
+  if (!(num(j.c) > 0)) throw new Error('시세 없음');
+  return { p: num(j.c), chg: num(j.dp), date: j.t ? new Date(j.t * 1000).toISOString().slice(0, 10) : today() };
+}
+const dgKey = key => key.includes('%') ? key : encodeURIComponent(key); // Encoding 키를 넣어도 동작
+const dgSince = () => ymd(new Date(Date.now() - 14 * 86400000)).replace(/-/g, '');
+function dgItems(j) { let it = j && j.response && j.response.body && j.response.body.items && j.response.body.items.item; if (it && !Array.isArray(it)) it = [it]; return it || []; }
+async function fetchKRX(code, key) { // 국내 주식 → ETF 순서로 조회. 전 영업일 종가 → {price, chg, date}
+  const eps = ['GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3', 'GetSecuritiesProductInfoService_V3/getETFPriceInfo_V3'];
+  let err;
+  for (const ep of eps) {
+    try {
+      const j = await getJSON(`https://apis.data.go.kr/1160100/${ep}?serviceKey=${dgKey(key)}&resultType=json&numOfRows=30&pageNo=1&beginBasDt=${dgSince()}&likeSrtnCd=${encodeURIComponent(code)}`);
+      const it = dgItems(j).filter(x => String(x.srtnCd).replace(/^A/, '') === code.toUpperCase());
+      if (it.length) { it.sort((a, b) => String(b.basDt).localeCompare(String(a.basDt))); return { price: num(it[0].clpr), chg: num(it[0].fltRt), date: it[0].basDt }; }
+    } catch (e) { err = e; }
+  }
+  throw err || new Error('종목을 찾지 못함');
+}
+async function fetchKRIndex(name, key) { // 코스피·코스닥 (금융위원회_지수시세정보)
+  let j, err;
+  for (const ep of ['GetMarketIndexInfoService_V3/getStockMarketIndex_V3', 'GetMarketIndexInfoService_V2/getStockMarketIndex_V2']) { // 최신 V3 우선, 옛 키는 V2
+    try { j = await getJSON(`https://apis.data.go.kr/1160100/${ep}?serviceKey=${dgKey(key)}&resultType=json&numOfRows=30&pageNo=1&beginBasDt=${dgSince()}&idxNm=${encodeURIComponent(name)}`); break; } catch (e) { err = err || e; }
+  }
+  if (!j) throw err;
+  const it = dgItems(j).filter(x => x.idxNm === name);
+  if (!it.length) throw new Error('지수 없음');
+  it.sort((a, b) => String(b.basDt).localeCompare(String(a.basDt)));
+  return { v: num(it[0].clpr), chg: num(it[0].fltRt), date: it[0].basDt };
+}
+async function fetchDBn(ids) { // DBnomics: 미 국채금리(Fed H.15), 달러인덱스(H.10). 키 불필요, 수일 지연
+  const j = await getJSON('https://api.db.nomics.world/v22/series?observations=1&series_ids=' + encodeURIComponent(ids.join(',')), 20000);
+  const out = {};
+  (j.series && j.series.docs || []).forEach(d => {
+    const id = d.provider_code + '/' + d.dataset_code + '/' + d.series_code;
+    const vals = d.value.map((v, i) => [d.period[i], v]).filter(x => typeof x[1] === 'number');
+    if (vals.length) { const a = vals[vals.length - 1], b = vals[vals.length - 2]; out[id] = { v: a[1], prev: b ? b[1] : null, date: a[0] }; }
+  });
+  return out;
+}
+async function fetchBLS(id) { // 미 노동통계국 v1 (키 불필요, 하루 25회 제한 → 12시간 캐시)
+  const j = await getJSON('https://api.bls.gov/publicAPI/v1/timeseries/data/' + id, 15000);
+  if (j.status !== 'REQUEST_SUCCEEDED') throw new Error((j.message || []).join(' ') || 'BLS 오류');
+  const m = {};
+  ((j.Results.series[0] || {}).data || []).forEach(d => { if (/^M\d\d$/.test(d.period) && d.period !== 'M13') m[`${d.year}-${d.period.slice(1)}`] = num(d.value); });
+  return m; // { 'YYYY-MM': value }
+}
+const isKRCode = t => /^[0-9][0-9A-Z]{5}$/i.test(t || '');
+async function refreshQuotes(silent) {
+  const q = S.db.settings.quotes;
+  if (!q.enabled) { if (!silent) toast('동기화·설정 탭에서 시세 연동을 먼저 켜 주세요'); return; }
+  if (S.quoting || S.readOnly) return;
+  S.quoting = true; render();
+  const ok = [], fail = [];
+  try { const fx = await fetchFx(); setSettings({ fxRates: Object.assign({}, S.db.settings.fxRates, fx.rates), fxAt: now(), fxSrc: fx.src }); ok.push(`환율 USD ${Math.round(fx.rates.USD).toLocaleString()}원`); }
+  catch (e) { fail.push('환율: ' + e.message); }
+  const hs = live('holdings').filter(h => h.ticker && h.ticker !== '-' && h.priceMode !== 'manual');
+  const setP = (h, p, chg, src) => { if (p > 0) { upsert('holdings', Object.assign({}, h, { price: p, chg: isFinite(chg) ? chg : null, priceAt: now(), priceSrc: src })); ok.push(h.name); } };
+  const coins = hs.filter(h => h.cls === '암호화폐');
+  const us = hs.filter(h => h.cls !== '암호화폐' && h.cur === 'USD');
+  const kr = hs.filter(h => h.cls !== '암호화폐' && h.cur === 'KRW' && isKRCode(h.ticker));
+  if (coins.length) { try { const m = await fetchUpbit(coins.map(h => h.ticker)); coins.forEach(h => { const r = m[h.ticker.toUpperCase()]; if (r) setP(h, r.p, r.chg, '업비트'); else fail.push(h.name + ': 업비트에 없는 심볼'); }); } catch (e) { fail.push('업비트: ' + e.message); } }
+  if (us.length) { if (!q.finnhubKey) fail.push(`해외 ${us.length}종목: Finnhub 키가 필요해요`); else for (const h of us) { try { const r = await fetchFinnhub(h.ticker, q.finnhubKey); setP(h, r.p, r.chg, 'Finnhub'); } catch (e) { fail.push(h.name + ': ' + e.message); } } }
+  if (kr.length) { if (!q.dataGoKey) fail.push(`국내 ${kr.length}종목: 공공데이터포털 키가 필요해요`); else for (const h of kr) { try { const r = await fetchKRX(h.ticker, q.dataGoKey); setP(h, r.price, r.chg, '종가 ' + String(r.date).slice(4, 6) + '/' + String(r.date).slice(6, 8)); } catch (e) { fail.push(h.name + ': ' + e.message); } } }
+  if (ok.length) snapshotNow(); // 이번 달 순자산 기록도 최신 가격으로 갱신
+  S.quoting = false;
+  S.lastQuote = `${new Date().toLocaleString('ko-KR')} 업데이트 · 성공 ${ok.length}건${fail.length ? '\n실패: ' + fail.join('\n') : ''}`;
+  render();
+  if (!silent || fail.length) toast(fail.length ? `시세 ${ok.length}건 갱신, ${fail.length}건 실패 (설정 탭에서 확인)` : `시세 ${ok.length}건을 갱신했어요`);
+}
+
+/* ---------- 시장 보고 데이터 ---------- */
+// 지수는 Finnhub 무료 요금제에서 막혀 있을 수 있어, 실패하면 같은 지수를 따라가는 ETF로 대신 보여줌
+const MKT_US = [
+  { k: 'vix', label: 'VIX 변동성', sym: '^VIX', alt: 'VIXY', altLabel: 'VIXY(VIX 선물 ETF)' },
+  { k: 'spx', label: 'S&P 500', sym: '^GSPC', alt: 'SPY', altLabel: 'SPY' },
+  { k: 'ndx', label: '나스닥', sym: '^IXIC', alt: 'QQQ', altLabel: 'QQQ' },
+  { k: 'dji', label: '다우', sym: '^DJI', alt: 'DIA', altLabel: 'DIA' },
+  { k: 'gold', label: '금', sym: null, alt: 'GLD', altLabel: 'GLD(금 ETF)' },
+  { k: 'oil', label: 'WTI 원유', sym: null, alt: 'USO', altLabel: 'USO(원유 ETF)' }
+];
+const DBN = { us3m: 'FED/H15/RIFLGFCM03_N.B', us2y: 'FED/H15/RIFLGFCY02_N.B', us10y: 'FED/H15/RIFLGFCY10_N.B', dxy: 'FED/H10/JRXWTFB_N.B' };
+const BLS_SERIES = { cpi: 'CUSR0000SA0', core: 'CUSR0000SA0L1E', unemp: 'LNS14000000', nfp: 'CES0000000001', ppi: 'WPSFD4' };
+/* ---------- 시장 그래프용 과거 데이터 (12시간마다 갱신) ---------- */
+const HIST_START = () => { const d = new Date(); return ymd(new Date(d.getFullYear() - 10, d.getMonth(), d.getDate())); };
+async function fetchKRXGold(key, start) { // KRX 금시장 (금융위원회_일반상품시세정보) → [[date, 원/g]]
+  const out = new Map(), since = start.replace(/-/g, '');
+  for (let page = 1; page <= 8; page++) {
+    const j = await getJSON(`https://apis.data.go.kr/1160100/GetGeneralProductInfoService_V3/getGoldPriceInfo_V3?serviceKey=${dgKey(key)}&resultType=json&numOfRows=1000&pageNo=${page}&beginBasDt=${since}`, 30000);
+    const it = dgItems(j); if (!it.length) break;
+    it.forEach(x => {
+      const d = String(x.basDt), ds = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, kg = /1\s*kg/i.test(String(x.itmsNm || ''));
+      const cur = out.get(ds); if (!cur || (kg && !cur.kg)) out.set(ds, { v: num(x.clpr), kg });
+    });
+    const total = num(j.response && j.response.body && j.response.body.totalCount); if (page * 1000 >= total) break;
+  }
+  return [...out.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([d, o]) => [d, o.v]).filter(x => x[1] > 0);
+}
+async function fetchKRIndexHist(name, key, start) { // 코스피 10년치 (금융위원회_지수시세정보, 1000건씩)
+  const out = new Map(), since = start.replace(/-/g, '');
+  for (const ep of ['GetMarketIndexInfoService_V3/getStockMarketIndex_V3', 'GetMarketIndexInfoService_V2/getStockMarketIndex_V2']) {
+    try {
+      for (let page = 1; page <= 5; page++) {
+        const j = await getJSON(`https://apis.data.go.kr/1160100/${ep}?serviceKey=${dgKey(key)}&resultType=json&numOfRows=1000&pageNo=${page}&beginBasDt=${since}&idxNm=${encodeURIComponent(name)}`, 30000);
+        const it = dgItems(j).filter(x => x.idxNm === name); if (!it.length) break;
+        it.forEach(x => { const d = String(x.basDt); out.set(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, num(x.clpr)); });
+        const total = num(j.response && j.response.body && j.response.body.totalCount); if (page * 1000 >= total) break;
+      }
+      if (out.size) break;
+    } catch (e) { if (ep.includes('V2')) throw e; }
+  }
+  return [...out.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).filter(x => x[1] > 0);
+}
+async function fetchHistory(q, fail) {
+  const H = {}, start = HIST_START(), jobs = [];
+  jobs.push((async () => { try {
+    const ids = [DBN.us10y, DBN.us2y, DBN.dxy];
+    const j = await getJSON('https://api.db.nomics.world/v22/series?observations=1&series_ids=' + encodeURIComponent(ids.join(',')), 40000);
+    const D = {}; (j.series && j.series.docs || []).forEach(d => { D[d.provider_code + '/' + d.dataset_code + '/' + d.series_code] = d.period.map((p, i) => [p, d.value[i]]).filter(x => typeof x[1] === 'number' && x[0] >= start); });
+    if (D[DBN.dxy] && D[DBN.dxy].length) H.dxy = D[DBN.dxy];
+    if (D[DBN.us10y] && D[DBN.us10y].length) H.us10y = D[DBN.us10y];
+    if (D[DBN.us10y] && D[DBN.us2y]) { const m = new Map(D[DBN.us2y]); H.spread = D[DBN.us10y].filter(x => m.has(x[0])).map(x => [x[0], Math.round((x[1] - m.get(x[0])) * 100) / 100]); }
+  } catch (e) { fail.push('금리차·달러인덱스 그래프: ' + e.message); } })());
+  jobs.push((async () => { try {
+    const j = await getJSON(`https://api.frankfurter.dev/v1/${start}..?base=USD&symbols=KRW,JPY`, 40000);
+    const d = Object.entries(j.rates || {}).sort((a, b) => a[0] < b[0] ? -1 : 1);
+    H.usdkrw = d.filter(([, r]) => r.KRW).map(([k, r]) => [k, r.KRW]);
+    H.jpykrw = d.filter(([, r]) => r.KRW && r.JPY).map(([k, r]) => [k, Math.round(r.KRW / r.JPY * 10000) / 100]);
+  } catch (e) { fail.push('환율 그래프: ' + e.message); } })());
+  if (q.dataGoKey) jobs.push((async () => { try { const k = await fetchKRIndexHist('코스피', q.dataGoKey, start); if (k.length) H.kospi = k; } catch (e) { fail.push('코스피 그래프: ' + e.message); } })());
+  if (q.avKey) jobs.push((async () => { try {
+    const av = async fn => { const j = await getJSON(`https://www.alphavantage.co/query?${fn}&apikey=${encodeURIComponent(q.avKey)}`, 30000); const msg = j.Information || j.Note || j['Error Message']; if (msg) throw new Error(/premium|rate limit|per day|25 requests/i.test(msg) ? '오늘 무료 호출 한도(25회)를 넘었어요' : /invalid api key|apikey/i.test(msg) ? '키가 올바르지 않아요' : String(msg).slice(0, 80)); return j; };
+    const j = await av('function=WTI&interval=daily');
+    const w = (j.data || []).filter(x => x.value && x.value !== '.' && x.date >= start).map(x => [x.date, Math.round(num(x.value) * 100) / 100]).sort((a, b) => a[0] < b[0] ? -1 : 1);
+    if (!w.length) throw new Error('데이터 없음');
+    H.wti = w; H.wtiSrc = 'WTI 현물(Alpha Vantage)';
+    try { // 현물 자료는 수일 늦게 나와서, 그 뒤 며칠은 원유 ETF(USO) 등락으로 이어 붙여 추정
+      const u = Object.entries((await av('function=TIME_SERIES_DAILY&symbol=USO&outputsize=compact'))['Time Series (Daily)'] || {}).map(([d, o]) => [d, num(o['4. close'])]).sort((a, b) => a[0] < b[0] ? -1 : 1);
+      const [d0, w0] = w[w.length - 1], base = u.filter(x => x[0] <= d0).pop();
+      H.wtiEst = base ? u.filter(x => x[0] > d0).map(([d, v]) => [d, Math.round(w0 * v / base[1] * 100) / 100]) : [];
+    } catch (e) { H.wtiEst = []; }
+  } catch (e) { fail.push('WTI 원유(Alpha Vantage): ' + e.message); } })());
+  else if (q.eiaKey) jobs.push((async () => { try {
+    const j = await getJSON(`https://api.eia.gov/v2/petroleum/pri/spt/data/?api_key=${encodeURIComponent(q.eiaKey)}&frequency=daily&data[0]=value&facets[series][]=RWTC&start=${start}&sort[0][column]=period&sort[0][direction]=asc&length=5000`, 40000);
+    H.wti = ((j.response || {}).data || []).filter(x => x.value != null).map(x => [x.period, num(x.value)]); H.wtiSrc = 'EIA WTI 현물';
+  } catch (e) { fail.push('WTI 원유(EIA): ' + e.message); } })());
+  else if (!(S.db.market && S.db.market.hist && S.db.market.hist.wti)) fail.push('WTI 원유 그래프: Alpha Vantage 키를 넣거나 FRED CSV를 가져와 주세요');
+  jobs.push((async () => {
+    if (q.dataGoKey) { try { const g = await fetchKRXGold(q.dataGoKey, start); if (g.length) { H.gold = g; H.goldUnit = '원/g'; H.goldSrc = 'KRX 금시장'; return; } } catch (e) { fail.push('금(KRX 금시장): ' + e.message); } }
+    try { const j = await getJSON('https://api.coingecko.com/api/v3/coins/pax-gold/market_chart?vs_currency=usd&days=365&interval=daily', 20000); H.gold = [...new Map((j.prices || []).map(([t, v]) => [ymd(new Date(t)), Math.round(v * 10) / 10])).entries()]; H.goldUnit = '$/oz'; H.goldSrc = 'PAXG(금 연동 토큰) · 최근 1년만'; }
+    catch (e) { fail.push('금 그래프: ' + e.message); }
+  })());
+  await Promise.all(jobs);
+  return H;
+}
+
+async function refreshMarket(force) {
+  const q = S.db.settings.quotes;
+  if (!q.enabled) return toast('동기화·설정 탭에서 시세 연동을 먼저 켜 주세요');
+  if (S.marketing) return;
+  S.marketing = true; render();
+  const M = S.db.market = S.db.market || {}; M.items = M.items || {};
+  const put = (k, o) => M.items[k] = Object.assign({ at: now() }, o);
+  const fail = [];
+  const tasks = [];
+  tasks.push((async () => { try { const fx = await fetchFx(); put('usdkrw', { v: fx.rates.USD, date: fx.date, src: fx.src }); if (fx.rates.JPY) put('jpykrw', { v: fx.rates.JPY * 100, date: fx.date, src: fx.src }); if (fx.rates.EUR) put('eurkrw', { v: fx.rates.EUR, date: fx.date, src: fx.src }); setSettings({ fxRates: Object.assign({}, S.db.settings.fxRates, fx.rates), fxAt: now(), fxSrc: fx.src }); } catch (e) { fail.push('환율: ' + e.message); } })());
+  tasks.push((async () => { try { const m = await fetchUpbit(['BTC']); put('btc', { v: m.BTC.p, chg: m.BTC.chg, src: '업비트' }); } catch (e) { fail.push('비트코인: ' + e.message); } })());
+  tasks.push((async () => { try { const d = await fetchDBn(Object.values(DBN)); Object.entries(DBN).forEach(([k, id]) => { const r = d[id]; if (r) put(k, { v: r.v, diff: r.prev != null ? r.v - r.prev : null, date: r.date, src: k === 'dxy' ? 'Fed H.10' : 'Fed H.15' }); }); } catch (e) { fail.push('미 국채금리·달러인덱스: ' + e.message); } })());
+  if (q.finnhubKey) tasks.push((async () => {
+    for (const it of MKT_US) {
+      let r = null, label = it.label;
+      if (it.sym) { try { r = await fetchFinnhub(it.sym, q.finnhubKey); } catch (e) { } }
+      if (!r) { try { r = await fetchFinnhub(it.alt, q.finnhubKey); label = it.altLabel; } catch (e) { fail.push(it.label + ': ' + e.message); } }
+      if (r) put(it.k, { v: r.p, chg: r.chg, src: label === it.label ? 'Finnhub' : label, proxy: label !== it.label });
+      if (r && it.k === 'spx' && label === it.label) { M.hist = M.hist || {}; const a = M.hist.spx = M.hist.spx || []; if (a.length && a[a.length - 1][0] === r.date) a[a.length - 1][1] = r.p; else if (!a.length || a[a.length - 1][0] < r.date) a.push([r.date, r.p]); }
+      if (r && it.k === 'vix') { const hk = label === it.label ? 'vixHist' : 'vixyHist', arr = M[hk] = M[hk] || [], td = today(); if (arr.length && arr[arr.length - 1][0] === td) arr[arr.length - 1][1] = r.p; else arr.push([td, r.p]); if (arr.length > 4000) arr.splice(0, arr.length - 4000); }
+    }
+  })()); else fail.push('미국 지수·VIX·금·유가: Finnhub 키가 필요해요');
+  if (q.dataGoKey) tasks.push((async () => { for (const [k, n] of [['kospi', '코스피'], ['kosdaq', '코스닥']]) { try { const r = await fetchKRIndex(n, q.dataGoKey); put(k, { v: r.v, chg: r.chg, date: r.date, src: '금융위원회' }); } catch (e) { fail.push(n + ': ' + e.message); } } })());
+  else fail.push('코스피·코스닥: 공공데이터포털 키가 필요해요');
+  if (force || !M.histAt || now() - M.histAt > 12 * 3600000) tasks.push((async () => {
+    const H = await fetchHistory(q, fail);
+    M.hist = Object.assign(M.hist || {}, H); if (Object.keys(H).length) M.histAt = now();
+  })());
+  if (force || !M.blsAt || now() - M.blsAt > 12 * 3600000) tasks.push((async () => {
+    const bls = {}; for (const [k, id] of Object.entries(BLS_SERIES)) { try { bls[k] = await fetchBLS(id); } catch (e) { fail.push('미 경제지표(' + k + '): ' + e.message); } }
+    if (Object.keys(bls).length) { M.bls = Object.assign(M.bls || {}, bls); M.blsAt = now(); }
+  })());
+  await Promise.all(tasks);
+  // 실제 WTI·금 시세가 있으면 ETF 대신 사용
+  const Hh = M.hist || {}, lastTwo = a => a && a.length > 1 ? [a[a.length - 1], a[a.length - 2]] : null;
+  const wAll = mHist('wti'), w2 = lastTwo(wAll), isEst = (Hh.wtiEst || []).some(x => w2 && x[0] === w2[0][0]); if (w2) put('oil', { v: w2[0][1], chg: pctCh(w2[0][1], w2[1][1]), date: w2[0][0], src: isEst ? 'WTI 추정(USO 등락 반영)' : Hh.wtiSrc || 'WTI 현물' });
+  const g2 = lastTwo(Hh.gold); if (g2) put('gold', { v: g2[0][1], chg: pctCh(g2[0][1], g2[1][1]), date: g2[0][0], src: Hh.goldSrc, unit: Hh.goldUnit === '원/g' ? '원/g' : '' });
+  M.at = now(); M.fail = fail;
+  S.marketing = false; persist(); render();
+  toast(fail.length ? `시장 데이터 갱신 (일부 ${fail.length}건 실패)` : '시장 데이터를 갱신했어요');
+}
+
+async function testQuotes() {
+  const q = S.db.settings.quotes, rows = [];
+  openModal('<h3>연결 테스트</h3><div class="muted" id="qtest">확인하는 중…</div>');
+  const run = async (name, f) => { try { rows.push(`✅ ${name}: ${await f()}`); } catch (e) { rows.push(`❌ ${name}: ${e.message}`); } const el = $('#qtest'); if (el) el.innerHTML = rows.map(esc).join('<br>'); };
+  await run('환율', async () => { const r = await fetchFx(); return `1 USD = ${Math.round(r.rates.USD).toLocaleString()}원 (${r.src})`; });
+  await run('업비트 (BTC)', async () => { const m = await fetchUpbit(['BTC']); return Math.round(m.BTC.p).toLocaleString() + '원'; });
+  await run('Finnhub (AAPL)', async () => { if (!q.finnhubKey) throw new Error('키 미입력'); return '$' + (await fetchFinnhub('AAPL', q.finnhubKey)).p; });
+  await run('공공데이터 주식 (005930)', async () => { if (!q.dataGoKey) throw new Error('키 미입력'); const r = await fetchKRX('005930', q.dataGoKey); return `${r.price.toLocaleString()}원 (${r.date})`; });
+  await run('공공데이터 지수 (코스피)', async () => { if (!q.dataGoKey) throw new Error('키 미입력'); const r = await fetchKRIndex('코스피', q.dataGoKey); return `${r.v.toLocaleString()} (${r.date})`; });
+  await run('Alpha Vantage (WTI)', async () => { if (!q.avKey) throw new Error('키 미입력'); const j = await getJSON(`https://www.alphavantage.co/query?function=WTI&interval=daily&apikey=${encodeURIComponent(q.avKey)}`); const m = j.Information || j.Note || j['Error Message']; if (m) throw new Error(String(m).slice(0, 90)); const x = (j.data || []).find(d => d.value && d.value !== '.'); if (!x) throw new Error('데이터 없음'); return `WTI $${x.value} (${x.date})`; });
+  await run('EIA (WTI)', async () => { if (!q.eiaKey) throw new Error('키 미입력'); const j = await getJSON(`https://api.eia.gov/v2/petroleum/pri/spt/data/?api_key=${encodeURIComponent(q.eiaKey)}&frequency=daily&data[0]=value&facets[series][]=RWTC&sort[0][column]=period&sort[0][direction]=desc&length=1`); const x = ((j.response || {}).data || [])[0]; if (!x) throw new Error('데이터 없음'); return `$${x.value} (${x.period})`; });
+  await run('공공데이터 금 (KRX)', async () => { if (!q.dataGoKey) throw new Error('키 미입력'); const g = await fetchKRXGold(q.dataGoKey, daysAgo(10)); if (!g.length) throw new Error('데이터 없음'); const l = g[g.length - 1]; return `${l[1].toLocaleString()}원/g (${l[0]})`; });
+  await run('미 국채금리 (DBnomics)', async () => { const d = await fetchDBn([DBN.us10y]); const r = d[DBN.us10y]; if (!r) throw new Error('데이터 없음'); return `10년 ${r.v}% (${r.date})`; });
+  $('#modalRoot .modal').insertAdjacentHTML('beforeend', '<div class="muted" style="margin-top:10px">테스트 요청에도 내 데이터는 포함되지 않아요. (미 경제지표는 하루 호출 한도가 있어 시장 보고 탭에서만 불러와요)</div><div class="acts"><button data-act="close">닫기</button></div>');
+}
+
+/* ---------- 시장 과거 데이터 CSV 가져오기 (Cboe·FRED 등) ---------- */
+function parseSeriesCSV(text) { // 첫 열 날짜, 값 열은 CLOSE/VIXCLS/DCOILWTICO/VALUE 또는 마지막 숫자 열
+  const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim());
+  if (lines.length < 2) throw new Error('내용이 비어 있어요');
+  const head = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+  let vi = head.findIndex(h => /^(close|vixcls|dcoilwtico|sp500|value|price|종가)$/i.test(h));
+  if (vi < 0) vi = head.length - 1;
+  const toDate = d => { d = d.trim().replace(/^"|"$/g, ''); let m;
+    if ((m = d.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/))) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+    if ((m = d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))) return `${m[3]}-${pad(m[1])}-${pad(m[2])}`;
+    return null; };
+  const out = new Map();
+  for (const l of lines.slice(1)) { const c = l.split(','); const d = toDate(c[0] || ''), v = parseFloat(c[vi]); if (d && isFinite(v)) out.set(d, Math.round(v * 100) / 100); }
+  if (out.size < 2) throw new Error('날짜와 값을 읽지 못했어요');
+  return [...out.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1);
+}
+/* 그래프 위에 마우스를 올리거나 손가락으로 누르면 날짜와 값 표시 */
+function tsHover(e) {
+  const svg = e.target.closest && e.target.closest('svg.ts');
+  document.querySelectorAll('svg.ts .hov').forEach(g => { if (!svg || g.parentNode !== svg) g.style.display = 'none'; });
+  if (!svg) return;
+  const P = svg._pts || (svg._pts = JSON.parse(svg.dataset.pts)), [W, H, L, R, T, B, lo, hi] = svg.dataset.geo.split(',').map(Number), [pre, unit, dec] = JSON.parse(svg.dataset.fmt);
+  const bb = svg.getBoundingClientRect(), sx = (e.clientX - bb.left) / bb.width * W;
+  const i = Math.max(0, Math.min(P.length - 1, Math.round((sx - L) / (W - L - R) * (P.length - 1))));
+  const x = L + i * (W - L - R) / (P.length - 1), y = T + (hi - P[i][1]) / (hi - lo) * (H - T - B);
+  const g = svg.querySelector('.hov'), [ln, dot, box, tx] = g.children;
+  ln.setAttribute('x1', x); ln.setAttribute('x2', x); dot.setAttribute('cx', x); dot.setAttribute('cy', y);
+  const d = P[i][0], wd = '일월화수목금토'[new Date(d + 'T12:00:00').getDay()];
+  tx.textContent = `${d.replace(/-/g, '.')} (${wd}) · ${pre}${P[i][1].toLocaleString('ko-KR', { maximumFractionDigits: dec })}${unit}`;
+  const tw = tx.textContent.length * 10.5 + 22, bx = Math.max(L, Math.min(W - R - tw, x - tw / 2)), by = y - T > 44 ? T : Math.min(H - B - 34, y + 10);
+  box.setAttribute('x', bx); box.setAttribute('y', by); box.setAttribute('width', tw);
+  tx.setAttribute('x', bx + 11); tx.setAttribute('y', by + 22);
+  g.style.display = '';
+}
+document.addEventListener('pointermove', tsHover);
+document.addEventListener('pointerdown', tsHover);
+let csvTarget = null;
+$('#csvIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f || !S.db) return;
+  try {
+    const rows = parseSeriesCSV(await f.text()).filter(r => r[0] >= HIST_START());
+    const M = S.db.market = S.db.market || {};
+    const mergeIn = (a, b) => { const m = new Map(a || []); b.forEach(([d, v]) => m.set(d, v)); return [...m.entries()].sort((x, y) => x[0] < y[0] ? -1 : 1); };
+    if (csvTarget === 'vix') { M.vixHist = mergeIn(rows, M.vixHist || []); M.vixImported = f.name.slice(0, 40); }
+    else if (csvTarget === 'spx') { M.hist = M.hist || {}; M.hist.spx = mergeIn(M.hist.spx, rows); M.hist.spxImported = f.name.slice(0, 40); }
+    else if (csvTarget === 'wti') { M.hist = M.hist || {}; M.hist.wti = mergeIn(M.hist.wti, rows); M.hist.wtiSrc = 'CSV 가져오기(' + f.name.slice(0, 30) + ')'; const w = M.hist.wti; M.items = M.items || {}; M.items.oil = { v: w[w.length - 1][1], chg: pctCh(w[w.length - 1][1], w[w.length - 2][1]), date: w[w.length - 1][0], src: 'WTI 현물(CSV)', at: now() }; }
+    persist(); render();
+    toast(`${rows.length.toLocaleString()}일치 데이터를 가져왔어요 (${rows[0][0]} ~ ${rows[rows.length - 1][0]})`);
+  } catch (x) { toast('CSV를 읽지 못했어요: ' + x.message); }
+  e.target.value = '';
+});
+
+/* ---------- CSV ---------- */
+function downloadText(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+const csvCell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && isNaN(Number(s))) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+function toCSV(rows, cols) { return [cols.map(c => c[1]).join(',')].concat(rows.map(r => cols.map(c => csvCell(typeof c[0] === 'function' ? c[0](r) : r[c[0]])).join(','))).join('\n'); }
+
+/* ---------- 이벤트 ---------- */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act, d = el.dataset;
+  if (act === 'closeBg') { if (e.target === el) closeModal(); return; }
+  if (act === 'importInit') return pickFile('init');
+  if (act === 'odStart') return odStartFromCloud();
+  if (act === 'odReconnect') return odLogin();
+  if (!S.db) return;
+  switch (act) {
+    case 'tab': S.tab = d.v; render(); window.scrollTo(0, 0); break;
+    case 'sub': S.sub[d.k] = d.v; render(); break;
+    case 'add': openForm(d.c); break;
+    case 'edit': e.stopPropagation(); openForm(d.c, d.id); break;
+    case 'quickTx': openForm('tx', null, d.v ? { date: d.v } : null); break;
+    case 'close': closeModal(); break;
+    case 'fset': readForm(); formState.rec[d.k] = d.v; if (d.k === 'type' && formState.c === 'tx') formState.rec.category = d.v === '수입' ? '급여' : d.v === '이체' ? '저축' : '식비'; drawForm(); break;
+    case 'delRec': if (confirm('삭제할까요?')) { removeRec(formState.c, formState.id); closeModal(); render(); toast('삭제했어요'); } break;
+    case 'toggleMask': S.mask = !S.mask; render(); break;
+    case 'lock': lockNow(); break;
+    case 'month': S.month = monthAdd(S.month, +d.v); render(); break;
+    case 'selDay': S.selDay = d.v; render(); break;
+    case 'snapshot': snapshotNow(); render(); toast('이번 달 스냅샷을 저장했어요'); break;
+    case 'copy': try { await navigator.clipboard.writeText(d.v); toast('복사했어요'); } catch (x) { toast('복사할 수 없어요'); } break;
+    case 'editTargets': {
+      const st = S.db.settings;
+      const r = await askValue('목표 비중 (%)', CLS.map(c => ({ k: c, label: c, value: st.targets[c] || 0, num: 1 })));
+      if (r) { const t = {}; CLS.forEach(c => t[c] = num(r[c])); setSettings({ targets: t }); render(); }
+      break;
+    }
+    case 'editBudgets': {
+      const st = S.db.settings;
+      const r = await askValue('카테고리별 월 예산 (원)', [{ k: '_total', label: '월 전체 예산', value: st.monthlyBudget, num: 1 }].concat(EXP_CATS.map(c => ({ k: c, label: c, value: (st.budgets || {})[c] || '', num: 1 }))));
+      if (r) { const b = {}; EXP_CATS.forEach(c => { if (num(r[c]) > 0) b[c] = num(r[c]); }); setSettings({ budgets: b, monthlyBudget: num(r._total) }); render(); }
+      break;
+    }
+    case 'editFx': { const r = await askValue('원/달러 환율 (직접 입력)', [{ k: 'fx', label: '1 USD =', value: S.db.settings.fxRates.USD, num: 1 }]); if (r && num(r.fx) > 0) { setSettings({ fxRates: Object.assign({}, S.db.settings.fxRates, { USD: num(r.fx) }), fxAt: 0, fxSrc: '' }); render(); } break; }
+    case 'refreshQuotes': refreshQuotes(false); break;
+    case 'testQuotes': testQuotes(); break;
+    case 'refreshMarket': refreshMarket(false); break;
+    case 'csvImport': csvTarget = d.v; $('#csvIn').click(); break;
+    case 'fomcNote': { const r = await askValue(`FOMC ${d.v} 결과`, [{ k: 'n', label: '예: 동결 3.75~4.00% / 0.25%p 인하', value: (S.db.settings.fomcNotes || {})[d.v] || '' }]); if (r) { setSettings({ fomcNotes: Object.assign({}, S.db.settings.fomcNotes, { [d.v]: r.n.trim() }) }); render(); } break; }
+    case 'export': exportVault(); break;
+    case 'odConnect': { const c = $('#odCid'); if (c) { const v = c.value.trim(); if (!/^[0-9a-f-]{36}$/i.test(v)) { toast('클라이언트 ID 형식이 아니에요 (8-4-4-4-12자리)'); break; } localStorage.setItem(LS_OD_CID, v); } odLogin(); break; }
+    case 'odReconnect': odLogin(); break;
+    case 'odSyncNow': odSync(); break;
+    case 'odOff': odDisconnect(); break;
+    case 'odStart': odStartFromCloud(); break;
+    case 'odBadge': if (OD.status === 'login') { S.tab = 'settings'; render(); } else odSync(); break;
+    case 'import': pickFile('merge'); break;
+    case 'doMerge': doMerge(); break;
+    case 'restoreBackup': restoreBackup(); break;
+    case 'devLabel': { const r = await askValue('이 기기 이름', [{ k: 'l', label: '예: PC, 폰, 노트북', value: deviceInfo().label }]); if (r && r.l.trim()) { const dv = deviceInfo(); dv.label = r.l.trim(); localStorage.setItem(LS_DEV, JSON.stringify(dv)); render(); } break; }
+    case 'changePw': {
+      const old = await askPassword('현재 비밀번호'); if (old === null) return;
+      if (old !== S.pw) return toast('현재 비밀번호가 맞지 않아요');
+      const p1 = await askPassword('새 비밀번호', '6자 이상'); if (!p1) return;
+      const p2 = await askPassword('새 비밀번호 확인'); if (p1 !== p2) return toast('두 비밀번호가 달라요');
+      if (p1.length < 6) return toast('6자 이상으로 해 주세요');
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      S.key = await deriveKey(p1, salt, KDF_ITER); S.salt = salt; S.iter = KDF_ITER; S.pw = p1; await flush();
+      toast('비밀번호를 바꿨어요. 다른 기기에도 새 비밀번호로 동기화해 주세요'); break;
+    }
+    case 'csv': downloadText(`가계부_${thisMonth()}.csv`, toCSV(live('tx').sort((a, b) => a.date < b.date ? -1 : 1), [['date', '날짜'], ['type', '구분'], ['category', '카테고리'], ['amount', '금액'], ['memo', '내용'], [r => methodLabel(r.method).replace(/^\S+ /, ''), '결제수단']])); break;
+    case 'csvAll': {
+      const parts = COLLS.filter(c => c !== 'tx').map(c => { const rows = live(c); if (!rows.length) return ''; const keys = Array.from(new Set(rows.flatMap(r => Object.keys(r)))).filter(k => !['id', 'updatedAt', 'deleted'].includes(k)); return `[${COLL_NAME[c]}]\n` + toCSV(rows, keys.map(k => [k, k])); }).filter(Boolean);
+      downloadText(`마이볼트_목록_${today()}.csv`, parts.join('\n\n')); break;
+    }
+    case 'wipe': if (confirm('이 기기의 장부를 완전히 지울까요? 백업 파일이 없으면 복구할 수 없어요.') && confirm('정말 삭제할까요?')) { [LS_VAULT, LS_BACKUP, LS_SYNC, LS_FAIL, LS_OD].forEach(k => localStorage.removeItem(k)); Object.assign(S, { key: null, db: null, pw: null }); renderLock(); } break;
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (!S.db) return;
+  if (t.classList.contains('set')) { setSettings({ [t.dataset.k]: num(t.value) }); if (t.dataset.k === 'autoLock') resetIdle(); toast('저장했어요'); }
+  if (t.classList.contains('setc')) { setSettings({ [t.dataset.k]: t.checked }); render(); }
+  if (t.classList.contains('setfx')) { setSettings({ fxRates: Object.assign({}, S.db.settings.fxRates, { [t.dataset.k]: num(t.value) }), fxAt: 0, fxSrc: '' }); toast('저장했어요'); }
+  if (t.classList.contains('setq')) { setSettings({ quotes: Object.assign({}, S.db.settings.quotes, { [t.dataset.k]: t.checked }) }); render(); }
+  if (t.classList.contains('setqs')) { setSettings({ quotes: Object.assign({}, S.db.settings.quotes, { [t.dataset.k]: t.value.trim() }) }); toast('저장했어요'); }
+  if (t.classList.contains('setl')) { const l = Object.assign({}, S.db.settings.limits, { [t.dataset.k]: num(t.value) }); setSettings({ limits: l }); toast('저장했어요'); }
+  if (t.id === 'simDebt') { S.sub.simDebt = t.value; render(); }
+  if (t.id === 'extraIn') { S.sub.extra = num(t.value); render(); }
+  if (t.id === 'simLump' || t.id === 'simExtraM') { S.sub[t.id] = num(t.value); render(); }
+  if (t.classList.contains('ci')) { S.sub[t.dataset.k] = t.value; render(); }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'benefitQ') { S.benefitQ = e.target.value; const pos = e.target.selectionStart; render(); const n = $('#benefitQ'); n.focus(); n.setSelectionRange(pos, pos); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+window.addEventListener('pagehide', () => { if (S.key) flush(); });
+
+/* ---------- 샘플 데이터 ---------- */
+function sampleDB() {
+  const db = emptyDB(), T = now(), ym = thisMonth(), pm = monthAdd(ym, -1);
+  const R = (c, o) => { o.id = o.id || uid(); o.updatedAt = T; db[c].push(o); return o; };
+  const a1 = R('accounts', { name: '월급통장', bank: '국민은행', number: '123-45-678901', type: '입출금', purpose: '월급', balance: 2350000 });
+  const a2 = R('accounts', { name: '생활비 통장', bank: '카카오뱅크', number: '3333-01-2345678', type: '입출금', purpose: '생활비', balance: 820000 });
+  R('accounts', { name: '비상금 파킹', bank: '토스뱅크', number: '1000-1234-5678', type: '파킹·CMA', purpose: '비상금', balance: 10000000, rate: 2.0 });
+  R('accounts', { name: '1년 정기예금', bank: '우리은행', number: '1002-123-456789', type: '예금', purpose: '저축', balance: 20000000, rate: 3.2, maturity: ymd(new Date(Date.now() + 20 * 86400000)) });
+  const a5 = R('accounts', { name: '주식 계좌 예수금', bank: '미래에셋증권', number: '010-12-345678', type: '증권', cur: 'KRW', purpose: '투자', balance: 450000, inPortfolio: true, pcls: '현금성' });
+  R('accounts', { name: '달러 예금', bank: '하나은행', number: '123-910000-12345', type: '외화', cur: 'USD', purpose: '달러 저축', balance: 3200, inPortfolio: true, pcls: '현금성' });
+  const c1 = R('cards', { name: '생활혜택 신용카드', issuer: '신한카드', kind: '신용', last4: '1234', expiry: '08/29', minSpend: 300000, payDay: 14, linkedAccount: a1.id, annualFee: 15000, feeMonth: new Date().getMonth() + 2 > 12 ? 1 : new Date().getMonth() + 2, benefits: '스타벅스 50% 할인 (월 1만원 한도)\n대중교통 10% 청구할인\n넷플릭스·유튜브 프리미엄 30% 할인\n주유 리터당 60원 할인' });
+  const c2 = R('cards', { name: '체크카드', issuer: '카카오뱅크', kind: '체크', last4: '5678', minSpend: 0, payDay: 0, linkedAccount: a2.id, benefits: '편의점 5% 캐시백\n배달앱 3% 캐시백' });
+  [['삼성전자', '005930', '국내주식', 'KRW', 50, 68000, 72000], ['KODEX 200', '069500', '국내주식', 'KRW', 40, 33000, 35500], ['VOO', 'VOO', '해외주식', 'USD', 12, 430, 520], ['QQQ', 'QQQ', '해외주식', 'USD', 5, 400, 480], ['KODEX 국고채10년', '148070', '채권', 'KRW', 150, 110000, 108000], ['ACE KRX금현물', '411060', '금·원자재', 'KRW', 200, 13000, 17500], ['달러 RP', '-', '현금성', 'KRW', 1, 3000000, 3050000]]
+    .forEach(([name, ticker, cls, cur, qty, avg, price]) => R('holdings', { name, ticker, cls, cur, qty, avg, price, account: a5.id, priceMode: ticker === '-' ? 'manual' : 'auto' }));
+  R('holdings', { name: '비트코인', ticker: 'BTC', cls: '암호화폐', cur: 'KRW', qty: 0.04, avg: 55000000, price: 66500000, priceMode: 'auto' });
+  db.holdings.forEach((h, i) => { if (h.ticker !== '-') h.chg = [1.84, -1.2, 0.9, 2.4, -0.3, 0.4, -2.8, 0.6][i % 8]; }); // 히트맵 미리보기용 예시 등락률
+  R('assets', { name: '전세 보증금', category: '보증금', value: 250000000 });
+  R('assets', { name: '자동차', category: '자동차', value: 18000000, memo: '중고 시세 기준' });
+  R('debts', { name: '전세자금대출', lender: '하나은행', kind: '전세자금대출', principal: 150000000, balance: 150000000, rate: 3.9, method: '만기일시', startDate: '2025-03-01', endDate: '2027-03-01', payDay: 25, prepayFee: 0.6 });
+  R('debts', { name: '자동차 할부', lender: '현대캐피탈', kind: '자동차할부', principal: 15000000, balance: 9200000, rate: 5.5, method: '원리금균등', startDate: '2024-06-10', endDate: '2028-06-10', payDay: 10, prepayFee: 1.0 });
+  R('goals', { icon: '🛟', name: '비상금 6개월치', target: 15000000, account: db.accounts[2].id, monthly: 300000, rate: 2 });
+  R('goals', { icon: '🏠', name: '내 집 마련', target: 200000000, current: 45000000, monthly: 1500000, rate: 4, deadline: ymd(new Date(new Date().getFullYear() + 6, 0, 1)) });
+  [['넷플릭스', '구독', 17000, '월', 5, 'card:' + c1.id], ['휴대폰 요금', '통신', 55000, '월', 21, 'acc:' + a1.id], ['실손보험', '보험', 38000, '월', 25, 'acc:' + a1.id], ['쿠팡 와우', '구독', 7890, '월', 12, 'card:' + c1.id], ['클라우드 저장공간', '구독', 44000, '연', 0, 'card:' + c1.id]]
+    .forEach(([name, category, amount, cycle, day, method]) => { const d = new Date(); const nd = cycle === '연' ? ymd(new Date(d.getFullYear(), d.getMonth() + 2, 3)) : ymd(new Date(d.getFullYear(), d.getMonth(), day)); R('subs', { name, category, amount, cycle, nextDate: nd, method }); });
+  R('ins', { name: '실손의료보험', insurer: '삼성화재', kind: '실손', premium: 38000, start: '2022-05-01', coverage: '입원·통원 실손 보장\n비급여 3대 특약 포함' });
+  R('ins', { name: '암보험', insurer: '한화생명', kind: '건강·암', premium: 42000, start: '2023-01-15', end: '2063-01-15', coverage: '일반암 진단비 5,000만원\n유사암 1,000만원' });
+  R('ins', { name: '연금저축펀드', insurer: '미래에셋증권', kind: '연금저축', premium: 300000, ytd: 3600000 });
+  R('ins', { name: 'IRP', insurer: '미래에셋증권', kind: 'IRP', premium: 100000, ytd: 1200000 });
+  R('ins', { name: '중개형 ISA', insurer: '미래에셋증권', kind: 'ISA', premium: 500000, ytd: 6000000 });
+  // 가계부: 이번 달 + 지난 5개월
+  const memos = { '식비': ['점심', '저녁 외식', '장보기', '배달'], '카페·간식': ['스타벅스', '편의점', '베이커리'], '교통': ['지하철', '택시', '주유'], '쇼핑': ['옷', '생활용품', '온라인 쇼핑'], '생활': ['세탁', '미용실'], '문화·여가': ['영화', '책', '공연'], '의료·건강': ['약국', '병원'] };
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let k = -5; k <= 0; k++) {
+    const m = monthAdd(ym, k), last = k === 0 ? new Date().getDate() : daysInMonth(m);
+    R('tx', { date: `${m}-${pad(Math.min(25, last))}`, type: '수입', category: '급여', amount: 3800000, memo: '월급', method: 'acc:' + a1.id });
+    if (k % 2 === 0) R('tx', { date: `${m}-${pad(Math.min(15, last))}`, type: '수입', category: '부수입', amount: 300000, memo: '외주', method: 'acc:' + a1.id });
+    const n = Math.round(last * 1.3);
+    for (let i = 0; i < n; i++) {
+      const cats = Object.keys(memos), cat = cats[Math.floor(rnd() * cats.length)];
+      const base = { '식비': 15000, '카페·간식': 6000, '교통': 9000, '쇼핑': 45000, '생활': 20000, '문화·여가': 18000, '의료·건강': 12000 }[cat];
+      R('tx', { date: `${m}-${pad(1 + Math.floor(rnd() * last))}`, type: '지출', category: cat, amount: Math.round(base * (0.4 + rnd() * 1.4) / 100) * 100, memo: memos[cat][Math.floor(rnd() * memos[cat].length)], method: rnd() < 0.7 ? 'card:' + c1.id : 'card:' + c2.id });
+    }
+    R('tx', { date: `${m}-${pad(Math.min(26, last))}`, type: '이체', category: '저축', amount: 500000, memo: '적금 자동이체', method: 'acc:' + a1.id });
+  }
+  // 지난 스냅샷
+  const prevDb = S.db; S.db = db; const cur = totals(); S.db = prevDb;
+  for (let k = -6; k <= -1; k++) { const m = monthAdd(ym, k), net = Math.round((cur.net * (1 + k * 0.012) + Math.sin(k) * 900000) / 10000) * 10000; R('snaps', { id: m, month: m, net, assets: net + cur.debt, debt: cur.debt }); }
+  db.settings.updatedAt = T;
+  return db;
+}
+
+/* ---------- 시작 ---------- */
+if (!window.crypto || !crypto.subtle) {
+  document.body.innerHTML = '<div class="lock"><div class="box"><h1>이 브라우저에서는 열 수 없어요</h1><div class="muted">암호화 기능(Web Crypto)을 지원하지 않는 환경이에요. Chrome, Edge, Safari 최신 버전으로 열어 주세요.</div></div></div>';
+} else {
+  deviceInfo();
+  (async () => {
+    await odHandleRedirect();
+    if (OD.closed) { document.body.innerHTML = '<div class="lock"><div class="box"><h1>연결됐어요</h1><div class="muted">이 창을 닫고 앱으로 돌아가 주세요.</div></div></div>'; return; }
+    if (odAutoRelogin()) return; // 하루 한 번 조용히 다시 로그인하러 잠깐 이동
+    renderLock();
+    if (OD.justLoggedIn === 'start') odStartFromCloud();
+    else if (OD.justLoggedIn) toast('원드라이브에 연결됐어요. 잠금을 풀면 동기화를 시작해요');
+  })();
+}
+</script>
+</body>
+</html>
