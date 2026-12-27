@@ -1214,6 +1214,7 @@ VIEWS.settings = () => {
     </table></div>
     <label class="f">Finnhub API 키 (finnhub.io 무료 가입)</label><input type="password" class="setqs" data-k="finnhubKey" value="${esc(st.quotes.finnhubKey)}" autocomplete="off">
     <label class="f">공공데이터포털 인증키 · 일반 인증키(Decoding) (data.go.kr에서 주식시세정보·증권상품시세정보·지수시세정보 각각 활용신청)</label><input type="password" class="setqs" data-k="dataGoKey" value="${esc(st.quotes.dataGoKey)}" autocomplete="off">
+    <label class="f">BLS 키 (선택 · data.bls.gov 무료 등록 · 미 경제지표 조회 한도 하루 25회 → 500회)</label><input type="password" class="setqs" data-k="blsKey" value="${esc(st.quotes.blsKey || '')}" autocomplete="off">
     <label class="f">Alpha Vantage 키 (alphavantage.co 무료 등록 · WTI 원유 그래프 자동 갱신, 추천)</label><input type="password" class="setqs" data-k="avKey" value="${esc(st.quotes.avKey || '')}" autocomplete="off">
     <label class="f">EIA API 키 (선택 · eia.gov 접속이 될 때만)</label><input type="password" class="setqs" data-k="eiaKey" value="${esc(st.quotes.eiaKey || '')}" autocomplete="off">
     <div class="muted" style="margin-top:6px;font-size:12px">금 그래프를 원화(KRX 금시장)로 보려면 data.go.kr에서 "금융위원회_일반상품시세정보"도 활용신청해 주세요.</div>
@@ -1474,24 +1475,29 @@ async function restoreBackup() {
    - 앱을 https 주소로 열었을 때만 동작(파일을 직접 열면 로그인 창이 돌아올 곳이 없음) */
 const CLOUD_PRESET = { prov: '', cid: '' }; // 클라이언트 ID를 여기 넣어 두면 기기마다 입력할 필요가 없어요 (비밀번호(secret)는 넣지 마세요)
 const OD_FILE = 'myvault.vault';
+async function gErr(r, what) { // 구글 오류 응답을 알아보기 쉬운 말로
+  let reason = '', msg = ''; try { const j = await r.json(); const e = j.error || {}; reason = (e.errors && e.errors[0] && e.errors[0].reason) || (e.details && e.details[0] && e.details[0].reason) || e.status || ''; msg = e.message || ''; } catch (x) {}
+  const ko = /storageQuotaExceeded|quotaExceeded/i.test(reason + msg) ? '구글 드라이브 저장 공간이 가득 찼어요' : /insufficient|scope|PERMISSION/i.test(reason + msg) ? '권한이 부족해요. 연결 끊기 후 다시 연결하면서, 구글 화면의 "앱 데이터 보기·관리" 항목에 꼭 체크해 주세요' : /accessNotConfigured|SERVICE_DISABLED|has not been used/i.test(reason + msg) ? 'Google Drive API가 꺼져 있어요. 구글 클라우드에서 사용 설정해 주세요' : /rateLimit|userRateLimit/i.test(reason) ? '잠깐 너무 자주 요청했어요. 잠시 뒤 다시 시도해요' : '';
+  return new Error(`${what} ${r.status}${ko ? ': ' + ko : ''}${!ko && (reason || msg) ? ` (${(reason + ' ' + msg).trim().slice(0, 140)})` : ''}`);
+}
 const PROV = {
   gd: { name: '구글 드라이브', auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', scope: 'https://www.googleapis.com/auth/drive.appdata', secret: true, daily: false,
     authExtra: silent => silent ? '&prompt=none' : '&access_type=offline&prompt=consent',
     async getRemote() {
       const r = await odFetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${encodeURIComponent(`name='${OD_FILE}' and trashed=false`)}&fields=files(id,version,modifiedTime)&orderBy=modifiedTime desc`);
-      if (!r.ok) throw new Error('구글 드라이브 응답 ' + r.status + (r.status === 403 ? ' (Google Drive API가 켜져 있는지 확인해 주세요)' : ''));
+      if (!r.ok) throw await gErr(r, '구글 드라이브 응답');
       const f = ((await r.json()).files || [])[0]; if (!f) return null;
-      return { ver: String(f.version), id: f.id, load: async () => { const x = await odFetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`); if (!x.ok) throw new Error('파일 받기 실패 ' + x.status); return x.json(); } };
+      return { ver: String(f.version), id: f.id, load: async () => { const x = await odFetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`); if (!x.ok) throw await gErr(x, '파일 받기 실패'); return x.json(); } };
     },
     async put(body, rem) { // → { ver } | 'conflict'
       if (rem) {
         const c = await odFetch(`https://www.googleapis.com/drive/v3/files/${rem.id}?fields=version`); if (c.ok && String((await c.json()).version) !== rem.ver) return 'conflict';
         const r = await odFetch(`https://www.googleapis.com/upload/drive/v3/files/${rem.id}?uploadType=media&fields=version`, { method: 'PATCH', headers: { 'Content-Type': 'application/octet-stream' }, body });
-        if (!r.ok) throw new Error('올리기 실패 ' + r.status); return { ver: String((await r.json()).version) };
+        if (!r.ok) throw await gErr(r, '올리기 실패'); return { ver: String((await r.json()).version) };
       }
       const b = 'mvb' + Date.now(), meta = JSON.stringify({ name: OD_FILE, parents: ['appDataFolder'] });
       const r = await odFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,version', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/octet-stream\r\n\r\n${body}\r\n--${b}--` });
-      if (!r.ok) throw new Error('올리기 실패 ' + r.status); return { ver: String((await r.json()).version) };
+      if (!r.ok) throw await gErr(r, '올리기 실패'); return { ver: String((await r.json()).version) };
     } },
   od: { name: '원드라이브', auth: 'https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize', token: 'https://login.microsoftonline.com/consumers/oauth2/v2.0/token', scope: 'Files.ReadWrite.AppFolder offline_access', secret: false, daily: true,
     authExtra: silent => silent ? '&prompt=none' : '',
@@ -1742,9 +1748,9 @@ async function fetchDBn(ids) { // DBnomics: 미 국채금리(Fed H.15), 달러�
   });
   return out;
 }
-async function fetchBLS(id) { // 미 노동통계국 v1 (키 불필요, 하루 25회 제한 → 12시간 캐시)
-  const Y = new Date().getFullYear(), j = await getJSON(`https://api.bls.gov/publicAPI/v1/timeseries/data/${id}?startyear=${Y - 9}&endyear=${Y}`, 20000); // v1은 최대 10년
-  if (j.status !== 'REQUEST_SUCCEEDED') throw new Error((j.message || []).join(' ') || 'BLS 오류');
+async function fetchBLS(id, key) { // 미 노동통계국: 키 없으면 v1(같은 인터넷 연결에서 하루 25회), 무료 키가 있으면 v2(하루 500회) → 12시간 캐시
+  const Y = new Date().getFullYear(), j = await getJSON(key ? `https://api.bls.gov/publicAPI/v2/timeseries/data/${id}?registrationkey=${encodeURIComponent(key)}&startyear=${Y - 10}&endyear=${Y}` : `https://api.bls.gov/publicAPI/v1/timeseries/data/${id}?startyear=${Y - 9}&endyear=${Y}`, 20000); // v1은 최대 10년
+  if (j.status !== 'REQUEST_SUCCEEDED') { const m = (j.message || []).join(' '); const e = new Error(/daily threshold/i.test(m) ? '오늘 무료 조회 한도(같은 인터넷 연결에서 하루 25회)를 다 썼어요. 내일 다시 받아오거나, 설정에 BLS 무료 키를 넣으면 한도가 500회로 늘어요' : /key/i.test(m) ? 'BLS 키가 올바르지 않아요' : m || 'BLS 오류'); e.quota = /daily threshold/i.test(m); throw e; }
   const m = {};
   ((j.Results.series[0] || {}).data || []).forEach(d => { if (/^M\d\d$/.test(d.period) && d.period !== 'M13') m[`${d.year}-${d.period.slice(1)}`] = num(d.value); });
   return m; // { 'YYYY-MM': value }
@@ -1892,9 +1898,10 @@ async function refreshMarket(force) {
     const H = await fetchHistory(q, fail);
     M.hist = Object.assign(M.hist || {}, H); if (Object.keys(H).length) M.histAt = now();
   })());
-  if (force || !M.blsAt || now() - M.blsAt > 12 * 3600000 || Object.keys((M.bls || {}).unemp || {}).length < 40) tasks.push((async () => {
-    const bls = {}; for (const [k, id] of Object.entries(BLS_SERIES)) { try { bls[k] = await fetchBLS(id); } catch (e) { fail.push('미 경제지표(' + k + '): ' + e.message); } }
-    if (Object.keys(bls).length) { M.bls = Object.assign(M.bls || {}, bls); M.blsAt = now(); }
+  if ((force || !M.blsAt || now() - M.blsAt > 12 * 3600000 || (!M.bls10 && Object.keys((M.bls || {}).unemp || {}).length < 40)) && !(M.blsQuotaAt && now() - M.blsQuotaAt < 6 * 3600000 && !q.blsKey)) tasks.push((async () => {
+    const bls = {}; let quota = false;
+    for (const [k, id] of Object.entries(BLS_SERIES)) { if (quota) break; try { bls[k] = await fetchBLS(id, q.blsKey); } catch (e) { if (e.quota) { quota = true; M.blsQuotaAt = now(); fail.push('미 경제지표(CPI·PPI·실업률): ' + e.message); } else fail.push('미 경제지표(' + k + '): ' + e.message); } }
+    if (Object.keys(bls).length) { M.bls = Object.assign(M.bls || {}, bls); if (Object.keys(bls).length === Object.keys(BLS_SERIES).length) { M.blsAt = now(); M.bls10 = true; M.blsQuotaAt = 0; } }
   })());
   await Promise.all(tasks);
   // 실제 WTI·금 시세가 있으면 ETF 대신 사용
