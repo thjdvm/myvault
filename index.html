@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- 외부 통신 제한: 아래 시세·환율·경제지표 주소 9곳 외에는 어떤 서버에도 연결할 수 없습니다 (시세 연동을 켰을 때만 사용) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://api.frankfurter.dev https://open.er-api.com https://api.upbit.com https://finnhub.io https://apis.data.go.kr https://api.db.nomics.world https://api.bls.gov https://api.eia.gov https://api.coingecko.com https://www.alphavantage.co https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://*.livefilestore.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://api.frankfurter.dev https://open.er-api.com https://api.upbit.com https://finnhub.io https://apis.data.go.kr https://api.db.nomics.world https://api.bls.gov https://api.eia.gov https://api.coingecko.com https://www.alphavantage.co https://oauth2.googleapis.com https://www.googleapis.com https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://*.livefilestore.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#3182f6">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -301,10 +301,10 @@ function renderLock(msg) {
         <label class="f">마스터 비밀번호</label>
         <input type="password" id="pw" autocomplete="current-password" autofocus>
         ${msg ? `<div class="warnbox">${esc(msg)}</div>` : ''}
-        ${OD.loginErr && odState().linked ? `<div class="warnbox">${esc(OD.loginErr)} <button type="button" class="sm" data-act="odReconnect">원드라이브 다시 연결</button></div>` : ''}
+        ${OD.loginErr && odState().linked ? `<div class="warnbox">${esc(OD.loginErr)} <button type="button" class="sm" data-act="odReconnect">${esc(odName())} 다시 연결</button></div>` : ''}
         <div class="acts"><button class="primary" type="submit">잠금 해제</button></div>
       </form>
-      <div class="muted" style="margin-top:14px">데이터는 이 기기에 암호화되어 저장돼요.${odState().linked ? ' 원드라이브에는 암호화된 파일만 올라가요.' : ''}</div>
+      <div class="muted" style="margin-top:14px">데이터는 이 기기에 암호화되어 저장돼요.${odState().linked ? ` ${odName()}에는 암호화된 파일만 올라가요.` : ''}</div>
     </div>` : `
     <div class="box">
       <h1>마이볼트 시작하기</h1>
@@ -320,7 +320,7 @@ function renderLock(msg) {
         <div class="acts">
           <button class="primary" type="submit">새 장부 만들기</button>
           <button type="button" data-act="importInit">다른 기기의 .vault 파일로 시작</button>
-          ${odHttps() ? '<button type="button" data-act="odStart">☁️ 원드라이브의 장부로 시작</button>' : ''}
+          ${odHttps() ? '<button type="button" data-act="odStart">☁️ 클라우드(구글 드라이브)의 장부로 시작</button>' : ''}
         </div>
       </form>
     </div>`;
@@ -375,7 +375,7 @@ function startSession(db, key, salt, iter, pw) {
   autoSnapshot();
   resetIdle();
   render();
-  odSet(OD.status); if (odOn()) setTimeout(() => odSync(), 600); else if (odState().linked) odSet('login', OD.loginErr || '원드라이브 연결이 만료됐어요. 동기화·설정에서 다시 연결해 주세요');
+  OD.wasOn = odOn(); odSet(OD.status); if (odOn()) setTimeout(() => odSync(), 600); else if (odState().linked) odSet('login', OD.loginErr || `${odName()} 연결이 만료됐어요. 동기화·설정에서 다시 연결해 주세요`);
 }
 function lockNow() {
   flush().then(() => {
@@ -782,8 +782,26 @@ function latestBLS() { // 가장 최근 발표된 값 (일정표가 시작되기
   return out;
 }
 /* ---------- 시장 지표 통계·해석 (모두 기기 안에서 계산, 외부 전송 없음) ---------- */
+const ECON_KEYS = ['cpi', 'pce', 'ppi', 'unemp'];
+function econSeries(k) { // 월간 지표 → [['YYYY-MM-01', 값, 보조값]]
+  const M = S.db.market || {}, B = M.bls || {}, H = M.hist || {};
+  const toMap = a => Array.isArray(a) ? Object.fromEntries(a) : (a || {});
+  const yoy = (m, ym) => { const y0 = monthAdd(ym, -12); return m[ym] != null && m[y0] ? Math.round((m[ym] / m[y0] - 1) * 1000) / 10 : null; };
+  const build = (a, b, f) => { const ma = toMap(a), mb = b ? toMap(b) : null; return Object.keys(ma).sort().map(ym => [ym + '-01', f(ma, ym), mb ? f(mb, ym) : undefined]).filter(r => r[1] != null); };
+  if (k === 'cpi') return build(B.cpi, B.core, yoy);
+  if (k === 'pce') return build(H.pce, H.pcecore, yoy);
+  if (k === 'ppi') return build(B.ppi, null, yoy);
+  if (k === 'unemp') { const m = toMap(B.unemp), ks = Object.keys(m).sort(); return ks.map(ym => [ym + '-01', m[ym], sahmAt(m, ym)]).map(r => [r[0], r[1], undefined]); }
+  return [];
+}
+function sahmAt(m, ym) { // 샴 규칙: 최근 3개월 평균 실업률 − 직전 12개월 중 3개월 평균의 최저치
+  const a3 = e => { const v = [0, 1, 2].map(i => m[monthAdd(e, -i)]); return v.every(x => x != null) ? (v[0] + v[1] + v[2]) / 3 : null; };
+  const cur = a3(ym); if (cur == null) return null;
+  const prev = Array.from({ length: 12 }, (_, i) => a3(monthAdd(ym, -1 - i))).filter(x => x != null);
+  return prev.length >= 6 ? Math.round((cur - Math.min(...prev)) * 100) / 100 : null;
+}
 const RANGES = [['1w', '1주', 0.25], ['1m', '1개월', 1], ['6m', '6개월', 6], ['1y', '1년', 12], ['5y', '5년', 60], ['10y', '10년', 120]];
-const mHist = k => { const M = S.db.market || {}; if (k === 'vix') return (M.vixHist && M.vixHist.length ? M.vixHist : M.vixyHist) || []; if (k === 'wti') { const H = M.hist || {}, r = H.wti || [], e = (H.wtiEst || []).filter(x => !r.length || x[0] > r[r.length - 1][0]); return e.length ? r.concat(e) : r; } return (M.hist || {})[k] || []; };
+const mHist = k => { const M = S.db.market || {}; if (ECON_KEYS.includes(k)) return econSeries(k); if (k === 'vix') return (M.vixHist && M.vixHist.length ? M.vixHist : M.vixyHist) || []; if (k === 'wti') { const H = M.hist || {}, r = H.wti || [], e = (H.wtiEst || []).filter(x => !r.length || x[0] > r[r.length - 1][0]); return e.length ? r.concat(e) : r; } return (M.hist || {})[k] || []; };
 const daysAgo = n => ymd(new Date(Date.now() - n * 86400000));
 const lastV = p => p && p.length ? p[p.length - 1][1] : null;
 const valAgo = (p, days) => { const lim = daysAgo(days), far = daysAgo(days + Math.max(10, days * 0.1)); let v = null; for (const x of p) { if (x[0] <= lim) v = x[0] >= far ? x[1] : null; else break; } return v; }; // 그 무렵 값이 없으면(데이터 공백) null
@@ -794,6 +812,16 @@ const sgn = (v, d = 1, u = '%') => v == null ? '-' : (v >= 0 ? '+' : '') + v.toF
 const mI = k => ((S.db.market || {}).items || {})[k];
 const cur = (k, histKey) => { const it = mI(k); return it ? it.v : lastV(mHist(histKey || k)); };
 
+const LEARN = {
+  vix: ['VIX는 S&P500 옵션 가격으로 계산한 "앞으로 30일 동안 시장이 얼마나 출렁일지"에 대한 예상치예요. 공포지수라고도 불러요.', '보통 12~20 사이에서 움직이고, 20을 넘으면 경계, 30을 넘으면 공포 구간으로 봐요. 2008년 금융위기와 2020년 코로나 때는 80을 넘었어요.', '급등은 대개 주가 급락과 같이 오고, 공포가 정점일 때가 오히려 매수 기회였던 경우도 많아요. 반대로 너무 낮으면 시장이 방심하고 있다는 뜻이기도 해요.'],
+  spread: ['장단기 금리차는 10년물 금리에서 2년물 금리를 뺀 값이에요. 2년물은 앞으로 2년간 연준 기준금리에 대한 예상을, 10년물은 장기 성장과 물가에 대한 기대를 주로 반영해요. 보통은 오래 빌려줄수록 이자가 높아서 플러스예요.', '마이너스(역전)는 시장이 "지금 금리가 너무 높아서 곧 경기가 꺾이고, 연준이 금리를 내리게 될 것"이라고 본다는 뜻이에요. 1980년 이후 미국 경기침체 앞에는 거의 매번 역전이 있었어요.', '그런데 실제로 위험한 때는 역전이 다시 플러스로 돌아오는 "정상화" 시점인 경우가 많았어요. 정상화는 대개 2년물 금리가 빠르게 떨어지면서 일어나는데, 2년물이 급락한다는 건 경기가 실제로 나빠지기 시작해서 연준이 금리를 내리고 있거나 곧 내릴 거라는 뜻이기 때문이에요.', '실제로 2001년, 2007~2008년, 2020년 침체는 모두 역전이 풀리고 몇 달 안에 시작됐어요. 그래서 역전은 "경고등이 켜진 단계", 역전 해소는 "경고했던 일이 실제로 다가오는 단계"로 읽어요.', '다만 2022년부터 이어진 긴 역전처럼 신호가 늦게 오거나 빗나가는 경우도 있어서, 실업률(샴 규칙)과 신용스프레드를 함께 보는 게 좋아요.'],
+  dxy: ['달러인덱스는 유로·엔·위안 등 주요 교역국 통화 대비 달러 가치를 하나로 모은 지수예요. 여기서는 연준이 발표하는 Broad 지수를 써요.', '달러가 강해지면 원/달러 환율이 오르고(원화 약세), 신흥국에서 돈이 빠져나가는 경향이 있어요. 위기 때는 안전자산인 달러로 돈이 몰려서 오르는 경우가 많아요.'],
+  cpi: ['소비자물가지수(CPI)는 소비자가 사는 상품과 서비스 가격이 1년 전보다 몇 % 올랐는지(전년비)로 봐요. 매달 중순 미 노동통계국이 발표해요.', '근원 CPI(점선)는 날씨·국제 정세로 크게 출렁이는 식품과 에너지를 뺀 값이라 물가의 "추세"를 보기 좋아요.', '물가가 높게 유지되면 연준이 금리를 내리지 못하거나 올려서 주식·채권에 부담이 되고, 물가가 내려가면 금리 인하 기대가 커져요. 연준의 목표는 2%예요.'],
+  pce: ['PCE 물가는 미 경제분석국(BEA)이 발표하는 개인소비지출 물가예요. 연준이 공식 물가 목표(2%)의 기준으로 쓰는 지표라 CPI보다 연준의 판단에 더 직접적이에요.', 'CPI보다 대상이 넓고(회사가 대신 내주는 의료비 등 포함), 사람들이 비싸진 물건 대신 싼 물건으로 바꾸는 효과를 반영해서 보통 CPI보다 조금 낮게 나와요.', '점선은 근원 PCE(식품·에너지 제외)로, 연준이 가장 중시하는 숫자예요. 발표가 CPI보다 2주쯤 늦어요.'],
+  ppi: ['생산자물가지수(PPI)는 기업이 물건과 서비스를 팔 때 받는 가격의 변화예요. 여기서는 최종수요 PPI의 전년비를 보여줘요.', '생산 단계의 비용이 오르면 몇 달 뒤 소비자 가격(CPI)으로 넘어가는 경우가 많아서, 물가의 앞선 신호로 봐요. 반대로 PPI가 내려가면 기업의 가격 인상 압력이 줄어든다는 뜻이에요.'],
+  unemp: ['실업률은 일할 의사가 있는데 일자리를 못 구한 사람의 비율이에요. 매달 첫째 금요일 고용보고서로 발표돼요.', '샴 규칙: 최근 3개월 평균 실업률이, 지난 12개월 동안 나온 3개월 평균 중 가장 낮았던 값보다 0.5%p 이상 높아지면 "경기침체가 이미 시작됐다"고 보는 규칙이에요. 연준 이코노미스트 출신 클로디아 샴이 2019년에 만들었어요.', '예를 들어 지난 1년 중 가장 낮았던 3개월 평균이 3.5%였는데 최근 3개월 평균이 4.0%가 되면 0.5%p 상승이라 발동해요. 1970년 이후 미국 침체 때마다 초기에 발동했어요.', '0.5%p가 작아 보여도 의미가 큰 이유는, 실업은 한번 늘기 시작하면 소득 감소 → 소비 감소 → 추가 해고로 스스로 커지는 경향이 있기 때문이에요. 다만 2024년 여름처럼 구직자(이민자 등)가 갑자기 늘어 발동했지만 곧바로 침체로 이어지지 않은 예도 있어요.'],
+  credit: ['신용스프레드는 회사채 금리에서 같은 만기 국채 금리를 뺀 값이에요. 국채보다 위험한 회사에 돈을 빌려줄 때 이자를 얼마나 더 받아야 하는지, 즉 "기업 부도 걱정의 크기"예요.', '평소에는 좁게 유지되다가, 경기가 나빠져 부도 우려가 커지면 빠르게 벌어져요. 2008년 금융위기와 2020년 코로나 때 급등했어요. 채권 투자자들이 주식시장보다 먼저 움직이는 경우가 많아 위험 신호로 써요.', '기준선: Baa 회사채(투자등급 가장 아래)−10년물은 평소 1.5~2.5%p, 3%p를 넘으면 경계예요(2008년엔 약 6%p). 하이일드(투기등급) 스프레드는 평소 3~5%p, 7%p를 넘으면 경계예요(2008년엔 20%p 가까이).', '무료로 자동 연결되는 출처가 없어서 FRED에서 CSV를 받아 가져오는 방식이에요. 업데이트하고 싶을 때 다시 받아 넣으면 이어 붙어요.']
+};
 const INTERP = {
   vix() { let it = mI('vix'); const p = mHist('vix'), rv = (S.db.market || {}).vixHist; if ((!it || it.proxy) && rv && rv.length) it = { v: lastV(rv) }; if (!it) return 'VIX는 S&P500 옵션으로 본 앞으로 30일의 예상 변동성이에요. 높을수록 시장이 불안하다는 뜻이에요.';
     if (it.proxy) return `VIX 지수 대신 VIX 선물 ETF(VIXY) 등락으로 봤어요. 오늘 ${sgn(it.chg, 1)}로, ${it.chg > 3 ? '불안 심리가 커지는 쪽' : it.chg < -3 ? '불안이 잦아드는 쪽' : '큰 변화 없는 흐름'}이에요.`;
@@ -817,6 +845,21 @@ const INTERP = {
   kospi() { const p = mHist('kospi'), v = lastV(p); if (v == null) return '한국 유가증권시장 전체 종목으로 만든 대표 지수예요.';
     const m1 = pctCh(v, valAgo(p, 30)), y1 = pctCh(v, valAgo(p, 365)), mx = Math.max(...p.map(x => x[1])), us = pctCh(lastV(mHist('spx')), valAgo(mHist('spx'), 30));
     return `한 달 ${sgn(m1, 1)}, 1년 ${sgn(y1, 1)}. ` + (v >= mx * 0.98 ? '조회 기간 최고치 근처예요. ' : `고점 대비 ${sgn(pctCh(v, mx), 1)}. `) + (us != null && m1 != null ? (m1 - us > 3 ? '최근 한 달은 미국보다 강했어요.' : m1 - us < -3 ? '최근 한 달은 미국보다 약했어요.' : '최근 한 달은 미국과 비슷하게 움직였어요.') : ''); },
+  cpi() { const p = mHist('cpi'); if (!p.length) return '소비자물가(CPI) 전년비예요. 시장 데이터 업데이트를 누르면 채워져요.';
+    const [d, v, c] = p[p.length - 1], pv = p.length > 1 ? p[p.length - 2] : null, ym = `${d.slice(0, 4)}년 ${+d.slice(5, 7)}`;
+    return `${ym}월 CPI 전년비 ${v.toFixed(1)}%${c != null ? `(근원 ${c.toFixed(1)}%)` : ''}${pv ? `, 전달${v > pv[1] ? '보다 높아졌어요' : v < pv[1] ? '보다 낮아졌어요' : '과 같아요'}` : ''}. ` + ((c ?? v) >= 3 ? '연준 목표(2%)보다 꽤 높아 금리 인하가 늦어질 수 있어요.' : (c ?? v) >= 2.5 ? '목표(2%)보다 조금 높은 수준이에요.' : '목표(2%) 근처로 안정적이에요.'); },
+  pce() { const p = mHist('pce'); if (!p.length) return '연준이 물가 목표의 기준으로 쓰는 PCE 물가 전년비예요.';
+    const [d, v, c] = p[p.length - 1], ym = `${d.slice(0, 4)}년 ${+d.slice(5, 7)}`;
+    return `${ym}월 PCE 전년비 ${v.toFixed(1)}%${c != null ? `, 연준이 가장 중시하는 근원 PCE는 ${c.toFixed(1)}%` : ''}예요. ` + ((c ?? v) > 2.5 ? '목표(2%)까지 아직 거리가 있어요.' : (c ?? v) > 2.1 ? '목표(2%)에 가까워지고 있어요.' : '목표(2%) 수준이에요.'); },
+  ppi() { const p = mHist('ppi'); if (!p.length) return '생산자물가(PPI) 전년비예요.';
+    const [d, v] = p[p.length - 1], m3 = p.length > 3 ? p[p.length - 4][1] : null, ym = `${d.slice(0, 4)}년 ${+d.slice(5, 7)}`;
+    return `${ym}월 PPI 전년비 ${v.toFixed(1)}%${m3 != null ? `, 3개월 전(${m3.toFixed(1)}%)보다 ${v > m3 + 0.3 ? '오르는 중이라 몇 달 뒤 소비자물가에 부담이 될 수 있어요' : v < m3 - 0.3 ? '내려가는 중이라 소비자물가 둔화에 도움이 돼요' : '비슷해요'}` : ''}.`; },
+  unemp() { const m = Object.fromEntries((mHist('unemp')).map(r => [r[0].slice(0, 7), r[1]])), ks = Object.keys(m).sort(); if (!ks.length) return '미국 실업률이에요.';
+    const ym = ks[ks.length - 1], v = m[ym], sh = sahmAt(m, ym), y1 = m[monthAdd(ym, -12)];
+    return `${ym.slice(0, 4)}년 ${+ym.slice(5)}월 실업률 ${v.toFixed(1)}%${y1 != null ? `(1년 전 ${y1.toFixed(1)}%)` : ''}. ` + (sh == null ? '' : sh >= 0.5 ? `샴 지표 ${sh.toFixed(2)}%p로 기준(0.5%p) 이상이라 '샴 규칙'이 발동했어요. 과거엔 대부분 침체 초입이었어요.` : sh >= 0.3 ? `샴 지표 ${sh.toFixed(2)}%p로 경계선(0.5%p)에 다가가고 있어요.` : `샴 지표 ${sh.toFixed(2)}%p로 고용은 아직 안정적이에요.`); },
+  credit() { const p = mHist('credit'), v = lastV(p), hy = ((S.db.market || {}).hist || {}).creditKind === 'hy'; if (v == null) return '회사채와 국채 금리 차이예요. 아래 FRED 링크에서 CSV를 받아 가져오면 채워져요.';
+    const m1 = valAgo(p, 30), d = m1 != null ? v - m1 : null, lvl = hy ? (v >= 7 ? '위기에 가까운' : v >= 5 ? '경계' : v >= 3.5 ? '보통' : '매우 낮은(시장이 낙관적인)') : (v >= 3 ? '경계' : v >= 2.5 ? '다소 넓은' : v >= 1.5 ? '보통' : '매우 낮은');
+    return `${hy ? '하이일드' : 'Baa 회사채'} 스프레드 ${v.toFixed(2)}%p로 ${lvl} 수준이에요.` + (d != null ? (d >= (hy ? 1 : 0.4) ? ` 한 달 새 ${sgn(d, 2, '%p')} 급하게 벌어져, 시장이 기업 부도를 걱정하기 시작했다는 신호예요.` : d <= -(hy ? 0.5 : 0.2) ? ` 한 달 새 ${sgn(d, 2, '%p')} 좁혀졌어요.` : ' 한 달 동안 큰 변화는 없어요.') : ''); },
   dxy() { const p = mHist('dxy'), v = lastV(p); if (v == null) return '주요 교역국 통화 대비 달러 가치예요. 오르면 달러 강세예요.';
     const a = avgSince(p, 182), d = pctCh(v, a);
     return `6개월 평균보다 ${sgn(d, 1)}. ` + (d > 1.5 ? '달러 강세 구간이라 원화 약세·신흥국 자금 유출 압력이 있고, 내 달러 자산의 원화 환산액에는 유리해요.' : d < -1.5 ? '달러 약세 구간이라 신흥국·위험자산에 우호적인 환경이에요.' : '뚜렷한 방향 없이 보합이에요.') + ' (연준 자료라 1~3주 늦게 반영돼요)'; },
@@ -854,6 +897,9 @@ function briefing() { // 규칙 기반 총평
   if (us.length || k) lines.push(`${us.length ? `간밤 미국 증시는 ${us.map(x => `${x === mI('spx') ? 'S&P500' : '나스닥'} ${sgn(x.chg, 2)}`).join(', ')}로 마감했고` : ''}${k ? `${us.length ? ', ' : ''}코스피는 전 영업일 ${sgn(k.chg, 2)}였어요.` : '어요.'}`);
   if (vix) lines.push(vix.proxy ? `변동성 지표(VIXY)는 ${sgn(vix.chg, 1)}로 ${vix.chg > 3 ? '불안 심리가 커졌어요' : vix.chg < -3 ? '불안이 누그러졌어요' : '큰 변화가 없었어요'}.` : `VIX는 ${vix.v.toFixed(1)}로 ${vix.v >= 30 ? '공포' : vix.v >= 20 ? '경계' : '안정'} 구간이에요.`);
   if (y10 != null) lines.push(`미 10년물 금리는 ${y10.toFixed(2)}%${sp != null ? `, 장단기 금리차는 ${sgn(sp, 2, '%p')}${sp < 0 ? '로 역전 상태예요' : sp < 0.5 ? '로 플러스지만 좁아요' : '로 정상 구조예요'}` : '예요'}.`);
+  { const c = mHist('cpi'), u = mHist('unemp'), lc = c[c.length - 1], lu = u[u.length - 1]; const um = Object.fromEntries(u.map(r => [r[0].slice(0, 7), r[1]])), sh = lu ? sahmAt(um, lu[0].slice(0, 7)) : null;
+    if (lc || lu) lines.push(`${lc ? `물가는 CPI 전년비 ${lc[1].toFixed(1)}%${lc[2] != null ? `(근원 ${lc[2].toFixed(1)}%)` : ''}` : ''}${lc && lu ? ', ' : ''}${lu ? `실업률은 ${lu[1].toFixed(1)}%${sh != null ? `로 샴 지표 ${sh.toFixed(2)}%p${sh >= 0.5 ? '(침체 신호 발동)' : ''}` : ''}` : ''}예요.`); }
+  const cr = mHist('credit'), crv = lastV(cr), crm = valAgo(cr, 30); if (crv != null && crm != null && crv - crm >= 0.4) lines.push(`신용스프레드가 한 달 새 ${sgn(crv - crm, 2, '%p')} 벌어져 기업 부도 우려가 커지고 있어요.`);
   const fx = cur('usdkrw'), fxp = mHist('usdkrw'), fxm = pctCh(fx, valAgo(fxp, 30));
   if (fx) lines.push(`원/달러는 ${Math.round(fx).toLocaleString()}원${fxm != null ? `으로 한 달 ${sgn(fxm, 1)}` : ''}${fx >= 1400 ? ', 원화 약세가 이어지고 있어요' : ''}.`);
   const g = mHist('gold'), w = mHist('wti'), gm = pctCh(lastV(g), valAgo(g, 30)), wm = pctCh(lastV(w), valAgo(w, 30));
@@ -868,21 +914,22 @@ function briefing() { // 규칙 기반 총평
 function tsChart(pts, o = {}) {
   if (!pts || pts.length < 2) return `<div class="empty" style="padding:28px 0">${o.empty || '그래프 데이터가 없어요. 시장 데이터 업데이트를 눌러 주세요'}</div>`;
   let P = pts; if (P.length > 360) { const st = Math.ceil(P.length / 360); P = P.filter((_, i) => i % st === 0 || i === pts.length - 1); }
-  const W = 600, H = 180, L = 50, R = 12, T = 12, B = 22, vs = P.map(p => p[1]);
+  const W = 600, H = 180, L = 50, R = 12, T = 12, B = 22, two = P.some(p => p[2] != null), vs = P.map(p => p[1]).concat(two ? P.filter(p => p[2] != null).map(p => p[2]) : []);
   let mn = Math.min(...vs), mx = Math.max(...vs); if (o.zero) { mn = Math.min(mn, 0); mx = Math.max(mx, 0); }
   const pd = (mx - mn) * 0.08 || Math.abs(mx) * 0.05 || 1; const lo = mn - pd, hi = mx + pd;
   const x = i => L + i * (W - L - R) / (P.length - 1), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
   const fmt = v => v.toLocaleString('ko-KR', { maximumFractionDigits: o.dec ?? 2 });
   const d = P.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
   const col = o.color || '#3182f6';
+  const d2 = two ? P.map((p, i) => p[2] == null ? '' : `${i && P[i - 1][2] != null ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[2]).toFixed(1)}`).join('') : '';
   const grid = [mx, (mx + mn) / 2, mn].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="var(--sub)">${fmt(v)}</text>`).join('');
   const zero = o.zero ? `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="#f04452" stroke-dasharray="4 3"/>` : '';
   const xl = [0, Math.floor((P.length - 1) / 2), P.length - 1].map(i => `<text x="${x(i)}" y="${H - 5}" font-size="11" text-anchor="${i === 0 ? 'start' : i === P.length - 1 ? 'end' : 'middle'}" fill="var(--sub)">${P[i][0].slice(2, 10).replace(/-/g, '.')}</text>`).join('');
   const last = P[P.length - 1];
-  return `<svg class="cc ts" viewBox="0 0 ${W} ${H}" data-pts="${esc(JSON.stringify(P))}" data-geo="${[W, H, L, R, T, B, lo, hi].join(',')}" data-fmt="${esc(JSON.stringify([o.pre || '', o.unit || '', o.dec ?? 2]))}" data-col="${col}">${grid}${zero}<path d="${d}L${x(P.length - 1)},${H - B}L${x(0)},${H - B}Z" fill="${col}" opacity=".07"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2"/><circle cx="${x(P.length - 1)}" cy="${y(last[1])}" r="3.5" fill="${col}"><title>${esc(last[0])}: ${fmt(last[1])}</title></circle>${xl}<g class="hov" style="display:none;pointer-events:none"><line y1="${T}" y2="${H - B}" stroke="var(--sub)" stroke-dasharray="3 3"/><circle r="4" fill="${col}" stroke="#fff" stroke-width="1.5"/><rect rx="8" height="32" fill="var(--text)" opacity=".88"/><text font-size="19" fill="#fff" font-weight="600"></text></g></svg>`;
+  return `<svg class="cc ts" viewBox="0 0 ${W} ${H}" data-pts="${esc(JSON.stringify(P))}" data-geo="${[W, H, L, R, T, B, lo, hi].join(',')}" data-fmt="${esc(JSON.stringify([o.pre || '', o.unit || '', o.dec ?? 2, o.l1 || '', o.l2 || '']))}" data-col="${col}">${grid}${zero}<path d="${d}L${x(P.length - 1)},${H - B}L${x(0)},${H - B}Z" fill="${col}" opacity=".07"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>${two ? `<path d="${d2}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="5 4" opacity=".55"/>` : ''}<circle cx="${x(P.length - 1)}" cy="${y(last[1])}" r="3.5" fill="${col}"><title>${esc(last[0])}: ${fmt(last[1])}</title></circle>${xl}<g class="hov" style="display:none;pointer-events:none"><line y1="${T}" y2="${H - B}" stroke="var(--sub)" stroke-dasharray="3 3"/><circle r="4" fill="${col}" stroke="#fff" stroke-width="1.5"/><rect rx="8" height="32" fill="var(--text)" opacity=".88"/><text font-size="19" fill="#fff" font-weight="600"></text></g></svg>`;
 }
 function chartCard(key, title, o = {}) {
-  const rk = S.sub.mrange || '6m', months = RANGES.find(r => r[0] === rk)[2];
+  const rk = S.sub.mrange || '6m', months0 = RANGES.find(r => r[0] === rk)[2], months = o.monthly ? Math.max(24, months0) : months0;
   const all = mHist(key), since = months < 1 ? daysAgo(7) : ymd(new Date(new Date().setMonth(new Date().getMonth() - months)));
   const pts = all.filter(p => p[0] >= since);
   const first = pts.length ? pts[0][1] : null, last = pts.length ? pts[pts.length - 1][1] : null;
@@ -891,9 +938,10 @@ function chartCard(key, title, o = {}) {
   const note = o.note ? `<div class="muted" style="font-size:11px">${esc(o.note)}</div>` : '';
   const short = all.length && all[0][0] > since ? `<div class="muted" style="font-size:11px">이 기간 중 ${esc(all[0][0])}부터 데이터가 있어요</div>` : '';
   return `<div class="card"><h2>${title}<span class="sp"></span><span style="font-size:15px">${fmt(last)}</span></h2>
-    <div class="flex muted" style="font-size:12px;margin-top:-6px"><span class="sp">${pts.length ? esc(pts[pts.length - 1][0]) + ' 기준' : ''}</span>${chg != null ? `<span class="${chg >= 0 ? 'pos' : 'neg'}">${RANGES.find(r => r[0] === rk)[1]} ${o.diff ? sgn(chg, 2, '%p') : sgn(chg, 1)}</span>` : ''}</div>
-    ${tsChart(pts, o)}${note}${short}
+    <div class="flex muted" style="font-size:12px;margin-top:-6px"><span class="sp">${pts.length ? esc(o.monthly ? pts[pts.length - 1][0].slice(0, 7) + '월' : pts[pts.length - 1][0]) + ' 기준' : ''}</span>${chg != null ? `<span class="${chg >= 0 ? 'pos' : 'neg'}">${months !== months0 ? '최근 2년' : RANGES.find(r => r[0] === rk)[1]} ${o.diff ? sgn(chg, 2, '%p') : sgn(chg, 1)}</span>` : ''}</div>
+    ${tsChart(pts, o)}${o.l2 && pts.length ? `<div class="muted" style="font-size:11px">━ ${esc(o.l1)} · ┅ ${esc(o.l2)}</div>` : ''}${note}${short}
     <div class="hint" style="margin-top:8px">${esc(INTERP[key] ? INTERP[key]() : '')}</div>
+    ${LEARN[key] ? `<details class="learn" style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:13px">📘 자세히 알아보기</summary><div style="font-size:13px;line-height:1.65;margin-top:6px">${LEARN[key].map(t => `<p style="margin:6px 0">${esc(t)}</p>`).join('')}</div></details>` : ''}
     ${o.csv ? `<div class="flex" style="margin-top:8px"><button class="sm" data-act="csvImport" data-v="${key}">📥 과거 데이터 CSV 가져오기</button>${o.csv.map(([t, u]) => `<a class="muted" style="font-size:12px" href="${u}" target="_blank" rel="noopener noreferrer">${esc(t)} ↗</a>`).join(' · ')}</div>` : ''}</div>`;
 }
 
@@ -937,7 +985,15 @@ VIEWS.market = () => {
     <div class="muted" style="margin:16px 0 8px">미국 국채금리</div><div class="grid k4">${tile('us3m', '3개월', { pct: 1 })}${tile('us2y', '2년', { pct: 1 })}${tile('us10y', '10년', { pct: 1 })}</div>
     ${INTERP.rates() ? `<div class="hint">${esc(INTERP.rates())}</div>` : ''}
     <div class="muted" style="margin:16px 0 8px">기타</div><div class="grid k4">${tile('eurkrw', '원/유로', { dec: 1, unit: '원' })}${tile('btc', '비트코인', { dec: 0, unit: '원' })}</div></div>
-  <div class="card" style="margin-top:12px"><h2>4층 · 경제지표 캘린더 <span class="muted">발표일·실제치</span></h2>
+  <h3 style="margin:18px 4px 8px">4층 · 경제지표</h3>
+  <div class="grid">
+    ${chartCard('cpi', '소비자물가 CPI <span class="muted" style="font-size:12px">전년비</span>', { diff: 1, dec: 1, unit: '%', monthly: 1, l1: 'CPI', l2: '근원', color: '#f04452', note: '미 노동통계국 · 계절조정', empty: '시장 데이터 업데이트를 누르면 10년치가 채워져요.' })}
+    ${chartCard('pce', 'PCE 물가 <span class="muted" style="font-size:12px">전년비 · 연준 기준</span>', { diff: 1, dec: 1, unit: '%', monthly: 1, l1: 'PCE', l2: '근원', color: '#e8590c', note: '미 경제분석국(BEA) · DBnomics 경유', empty: '시장 데이터 업데이트를 누르면 10년치가 채워져요.' })}
+    ${chartCard('ppi', '생산자물가 PPI <span class="muted" style="font-size:12px">전년비</span>', { diff: 1, dec: 1, unit: '%', monthly: 1, l1: 'PPI', color: '#7c5cff', note: '최종수요 PPI · 미 노동통계국', empty: '시장 데이터 업데이트를 누르면 10년치가 채워져요.' })}
+    ${chartCard('unemp', '실업률', { diff: 1, dec: 1, unit: '%', monthly: 1, l1: '실업률', color: '#0ca678', note: '미 노동통계국 · 샴 규칙은 아래 해석 참고', empty: '시장 데이터 업데이트를 누르면 10년치가 채워져요.' })}
+    ${chartCard('credit', '신용스프레드 <span class="muted" style="font-size:12px">회사채−국채</span>', { diff: 1, dec: 2, unit: '%p', color: '#c2255c', note: H.creditSrc ? `가져온 CSV(${H.creditSrc}) · ${H.creditKind === 'hy' ? '하이일드' : 'Baa 회사채−10년물'}` : 'FRED CSV를 가져오면 채워져요', empty: '아래 FRED 링크에서 CSV를 받아 "가져오기"를 누르면 채워져요.', csv: [['FRED Baa−10년물', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAA10Y'], ['FRED 하이일드', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2']] })}
+  </div>
+  <div class="card" style="margin-top:12px"><h2>경제지표 캘린더 <span class="muted">발표일·실제치</span></h2>
     ${recent.length ? `<div class="muted" style="margin-bottom:6px">가장 최근 발표</div>${recent.map(r => `<div class="row"><div class="grow"><div class="t">${ECON_NAME[r.k]} <span class="muted">(${esc(r.ref.slice(2).replace('-', '.'))}월분)</span></div></div><div class="amt">${esc(blsActual(r.k, r.ref) || '-')}</div></div>`).join('')}` : ''}
     <div class="tbl" style="margin-top:10px"><table><tr><th>발표 (한국시간)</th><th style="text-align:left">지표</th><th>실제치</th></tr>${soon.map(evRow).join('') || '<tr><td colspan="3" class="empty">표시할 일정이 없어요</td></tr>'}</table></div>
     <div class="muted" style="margin-top:8px;font-size:12px">일정은 미 노동통계국·연준 공식 발표 기준이에요. 실제치는 발표 후 업데이트하면 자동으로 채워지고, FOMC 결과는 눌러서 직접 적어 둘 수 있어요.</div>
@@ -1411,45 +1467,84 @@ async function restoreBackup() {
   catch (e) { toast('백업을 열 수 없어요 (비밀번호가 바뀌었을 수 있어요)'); }
 }
 
-/* ---------- 원드라이브 자동 동기화 (선택 기능) ----------
-   - 기기에서 마스터 비밀번호로 암호화한 파일(.vault와 같은 형식)만 내 원드라이브의 앱 전용 폴더(앱/마이볼트)에 올림
-   - 마이크로소프트는 암호문만 보게 되고, 비밀번호는 어디에도 보내지 않음
-   - 권한은 Files.ReadWrite.AppFolder: 내 원드라이브의 다른 파일은 보지도 못함
+/* ---------- 클라우드 자동 동기화 (선택 기능: 구글 드라이브 / 원드라이브) ----------
+   - 기기에서 마스터 비밀번호로 암호화한 파일(.vault와 같은 형식)만 내 클라우드의 앱 전용 숨김 폴더에 올림
+   - 구글·마이크로소프트는 암호문만 보게 되고, 비밀번호는 어디에도 보내지 않음
+   - 권한은 앱 전용 폴더만(drive.appdata / Files.ReadWrite.AppFolder): 내 드라이브의 다른 파일은 보지도 못함
    - 앱을 https 주소로 열었을 때만 동작(파일을 직접 열면 로그인 창이 돌아올 곳이 없음) */
-const OD_CLIENT_ID = '';                  // 앱 등록 후 받은 '애플리케이션(클라이언트) ID'를 여기 넣어 두면 기기마다 입력할 필요가 없어요
-const OD_AUTH = 'https://login.microsoftonline.com/consumers/oauth2/v2.0';
-const OD_GRAPH = 'https://graph.microsoft.com/v1.0/me/drive/special/approot';
-const OD_FILE = 'myvault.vault', OD_SCOPE = 'Files.ReadWrite.AppFolder offline_access';
-const LS_OD = 'mv_od', LS_OD_CID = 'mv_od_cid', LS_OD_AUTH = 'mv_od_auth';
+const CLOUD_PRESET = { prov: '', cid: '' }; // 클라이언트 ID를 여기 넣어 두면 기기마다 입력할 필요가 없어요 (비밀번호(secret)는 넣지 마세요)
+const OD_FILE = 'myvault.vault';
+const PROV = {
+  gd: { name: '구글 드라이브', auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', scope: 'https://www.googleapis.com/auth/drive.appdata', secret: true, daily: false,
+    authExtra: silent => silent ? '&prompt=none' : '&access_type=offline&prompt=consent',
+    async getRemote() {
+      const r = await odFetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${encodeURIComponent(`name='${OD_FILE}' and trashed=false`)}&fields=files(id,version,modifiedTime)&orderBy=modifiedTime desc`);
+      if (!r.ok) throw new Error('구글 드라이브 응답 ' + r.status + (r.status === 403 ? ' (Google Drive API가 켜져 있는지 확인해 주세요)' : ''));
+      const f = ((await r.json()).files || [])[0]; if (!f) return null;
+      return { ver: String(f.version), id: f.id, load: async () => { const x = await odFetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`); if (!x.ok) throw new Error('파일 받기 실패 ' + x.status); return x.json(); } };
+    },
+    async put(body, rem) { // → { ver } | 'conflict'
+      if (rem) {
+        const c = await odFetch(`https://www.googleapis.com/drive/v3/files/${rem.id}?fields=version`); if (c.ok && String((await c.json()).version) !== rem.ver) return 'conflict';
+        const r = await odFetch(`https://www.googleapis.com/upload/drive/v3/files/${rem.id}?uploadType=media&fields=version`, { method: 'PATCH', headers: { 'Content-Type': 'application/octet-stream' }, body });
+        if (!r.ok) throw new Error('올리기 실패 ' + r.status); return { ver: String((await r.json()).version) };
+      }
+      const b = 'mvb' + Date.now(), meta = JSON.stringify({ name: OD_FILE, parents: ['appDataFolder'] });
+      const r = await odFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,version', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/octet-stream\r\n\r\n${body}\r\n--${b}--` });
+      if (!r.ok) throw new Error('올리기 실패 ' + r.status); return { ver: String((await r.json()).version) };
+    } },
+  od: { name: '원드라이브', auth: 'https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize', token: 'https://login.microsoftonline.com/consumers/oauth2/v2.0/token', scope: 'Files.ReadWrite.AppFolder offline_access', secret: false, daily: true,
+    authExtra: silent => silent ? '&prompt=none' : '',
+    async getRemote() {
+      const G = 'https://graph.microsoft.com/v1.0/me/drive/special/approot';
+      const r = await odFetch(`${G}:/${OD_FILE}?select=eTag,@microsoft.graph.downloadUrl`);
+      if (r.status === 404) return null; if (!r.ok) throw new Error('원드라이브 응답 ' + r.status);
+      const m = await r.json(), dl = m['@microsoft.graph.downloadUrl'];
+      return { ver: m.eTag, load: async () => { const f = await fetch(dl, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); if (!f.ok) throw new Error('파일 받기 실패 ' + f.status); return f.json(); } };
+    },
+    async put(body, rem) {
+      const h = { 'Content-Type': 'application/octet-stream' }; if (rem) h['If-Match'] = rem.ver; else h['If-None-Match'] = '*';
+      const r = await odFetch(`https://graph.microsoft.com/v1.0/me/drive/special/approot:/${OD_FILE}:/content`, { method: 'PUT', headers: h, body });
+      if (r.status === 412 || r.status === 409) return 'conflict'; if (!r.ok) throw new Error('올리기 실패 ' + r.status);
+      return { ver: (await r.json()).eTag };
+    } }
+};
+const LS_OD = 'mv_cloud', LS_OD_CFG = 'mv_cloud_cfg', LS_OD_AUTH = 'mv_cloud_auth';
 const OD = { busy: false, again: false, status: '', err: '', timer: null, keyCache: new Map() };
-const odCid = () => OD_CLIENT_ID || localStorage.getItem(LS_OD_CID) || '';
+function odCfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(LS_OD_CFG)) || {}; } catch (e) {} if (CLOUD_PRESET.cid && !c.cid) c = Object.assign({}, CLOUD_PRESET, c); c.prov = c.prov || CLOUD_PRESET.prov || 'gd'; return c; }
+const odP = () => PROV[odCfg().prov] || PROV.gd;
+const odName = () => odP().name;
 const odRedirect = () => location.origin + location.pathname;
 const odHttps = () => location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 function odState() { try { return JSON.parse(localStorage.getItem(LS_OD)) || {}; } catch (e) { return {}; } }
 function odSave(patch) { const s = Object.assign(odState(), patch); localStorage.setItem(LS_OD, JSON.stringify(s)); return s; }
-const odOn = () => !!odState().rt;
+const odOn = () => !!(odState().rt || (odState().at_ && odState().exp > now()));
 const b64url = buf => b64(buf).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const sha256hex = async str => [...new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(str)))].map(b => b.toString(16).padStart(2, '0')).join('');
-function odSet(status, err) { OD.status = status; OD.err = err || ''; const el = $('#odBadge'); if (el) { el.textContent = odBadgeText(); el.title = OD.err; el.hidden = !odOn() && !OD.err; } }
+function odSet(status, err) { OD.status = status; OD.err = err || ''; const el = $('#odBadge'); if (el) { el.textContent = odBadgeText(); el.title = OD.err; el.hidden = !odOn() && !odState().linked; } }
 function odBadgeText() { const s = odState(); return OD.status === 'sync' ? '☁️ 동기화 중' : OD.status === 'login' ? '☁️ 다시 연결 필요' : OD.status === 'err' ? '☁️ 동기화 실패' : s.at ? `☁️ ${new Date(s.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}` : '☁️'; }
+const odCode = () => { const c = odCfg(); return 'MV1.' + b64url(te.encode(JSON.stringify({ p: c.prov, c: c.cid, s: c.secret || '' }))); }; // 폰으로 옮길 연결 정보
+function odApplyCode(code) { try { const s = code.trim().replace(/^MV1\./, '').replace(/-/g, '+').replace(/_/g, '/'); const o = JSON.parse(td.decode(unb64(s + '='.repeat((4 - s.length % 4) % 4)))); if (!o.c || !PROV[o.p]) throw 0; localStorage.setItem(LS_OD_CFG, JSON.stringify({ prov: o.p, cid: o.c, secret: o.s || '' })); return true; } catch (e) { return false; } }
 
 async function odLogin(opts = {}) { // PKCE 로그인. 데스크톱은 팝업, 폰·홈화면 앱은 페이지 이동
-  const cid = odCid(); if (!cid) return toast('먼저 클라이언트 ID를 넣어 주세요');
-  if (!odHttps()) return toast('원드라이브는 앱을 https 주소로 열었을 때만 연결할 수 있어요');
+  const c = odCfg(), P = odP(); if (!c.cid || (P.secret && !c.secret)) return toast('먼저 연결 정보(클라이언트 ID' + (P.secret ? '·보안 비밀번호' : '') + ')를 넣어 주세요');
+  if (!odHttps()) return toast('클라우드 동기화는 앱을 https 주소로 열었을 때만 연결할 수 있어요');
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48))), state = b64url(crypto.getRandomValues(new Uint8Array(16)));
   const challenge = b64url(await crypto.subtle.digest('SHA-256', te.encode(verifier)));
-  localStorage.setItem(LS_OD_AUTH, JSON.stringify({ verifier, state, then: opts.then || '', at: now() }));
-  const u = `${OD_AUTH}/authorize?client_id=${encodeURIComponent(cid)}&response_type=code&redirect_uri=${encodeURIComponent(odRedirect())}&scope=${encodeURIComponent(OD_SCOPE)}&code_challenge=${challenge}&code_challenge_method=S256&state=${state}${opts.silent ? '&prompt=none' : ''}`;
+  const auth = { verifier, state, then: opts.then || '', at: now() };
+  localStorage.setItem(LS_OD_AUTH, JSON.stringify(auth));
+  const u = `${P.auth}?client_id=${encodeURIComponent(c.cid)}&response_type=code&redirect_uri=${encodeURIComponent(odRedirect())}&scope=${encodeURIComponent(P.scope)}&code_challenge=${challenge}&code_challenge_method=S256&state=${state}${P.authExtra(!!opts.silent)}`;
   const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches, mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-  if (!opts.silent && !standalone && !mobile) { const w = window.open(u, 'mvauth', 'width=480,height=680'); if (w) { localStorage.setItem(LS_OD_AUTH, JSON.stringify({ verifier, state, then: opts.then || '', at: now(), popup: true })); return; } }
+  if (!opts.silent && !standalone && !mobile) { const w = window.open(u, 'mvauth', 'width=500,height=700'); if (w) { localStorage.setItem(LS_OD_AUTH, JSON.stringify(Object.assign(auth, { popup: true }))); return; } }
   if (S.key) await flush();
   location.href = u; // 돌아오면 잠금 화면부터 다시 시작
 }
 async function odTokenReq(params) {
-  const r = await fetch(`${OD_AUTH}/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(Object.assign({ client_id: odCid(), scope: OD_SCOPE }, params)), credentials: 'omit', referrerPolicy: 'no-referrer' });
+  const c = odCfg(), P = odP(), body = Object.assign({ client_id: c.cid }, P.secret ? { client_secret: c.secret } : { scope: P.scope }, params);
+  const r = await fetch(P.token, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body), credentials: 'omit', referrerPolicy: 'no-referrer' });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) { const e = new Error(j.error_description ? String(j.error_description).split('\r\n')[0].slice(0, 120) : 'HTTP ' + r.status); e.code = j.error; throw e; }
-  odSave({ at_: j.access_token, exp: now() + (num(j.expires_in) - 120) * 1000, rt: j.refresh_token || odState().rt, rtAt: j.refresh_token ? now() : odState().rtAt });
+  if (!r.ok || !j.access_token) { const e = new Error(j.error_description ? String(j.error_description).split('\r\n')[0].slice(0, 120) : (j.error || 'HTTP ' + r.status)); e.code = j.error; throw e; }
+  odSave({ at_: j.access_token, exp: now() + (num(j.expires_in) - 120) * 1000, rt: j.refresh_token || odState().rt || '' });
   return j.access_token;
 }
 async function odHandleRedirect() { // 로그인 창에서 돌아왔을 때(페이지 시작 시 한 번)
@@ -1458,28 +1553,21 @@ async function odHandleRedirect() { // 로그인 창에서 돌아왔을 때(페�
   history.replaceState(null, '', location.pathname);
   if (!a || a.state !== p.get('state')) return;
   localStorage.removeItem(LS_OD_AUTH);
-  if (p.has('error')) { OD.loginErr = p.get('error') === 'login_required' || p.get('error') === 'interaction_required' ? '원드라이브에 다시 로그인해 주세요' : '원드라이브 로그인 실패: ' + (p.get('error_description') || p.get('error')).slice(0, 100); }
-  else { try { await odTokenReq({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: odRedirect(), code_verifier: a.verifier }); OD.justLoggedIn = a.then || 'sync'; odSave({ linked: true, authAt: now() }); } catch (e) { OD.loginErr = '원드라이브 연결 실패: ' + e.message; } }
+  if (p.has('error')) { const e = p.get('error'); OD.loginErr = /login_required|interaction_required|consent_required/.test(e) ? `${odName()}에 다시 로그인해 주세요` : `${odName()} 로그인 실패: ` + (p.get('error_description') || e).slice(0, 100); }
+  else { try { await odTokenReq({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: odRedirect(), code_verifier: a.verifier }); OD.justLoggedIn = a.then || 'sync'; odSave({ linked: true, authAt: now() }); } catch (e) { OD.loginErr = `${odName()} 연결 실패: ` + e.message; } }
   if (a.popup) { window.close(); OD.closed = true; } // 팝업이면 닫히고, 원래 창이 저장소 변경을 보고 이어서 진행
 }
 async function odToken() {
   const s = odState(); if (s.at_ && s.exp > now()) return s.at_;
   if (!s.rt) { const e = new Error('연결 안 됨'); e.code = 'login'; throw e; }
   try { return await odTokenReq({ grant_type: 'refresh_token', refresh_token: s.rt }); }
-  catch (e) { if (/invalid_grant|interaction_required|login_required/.test(e.code || '')) { odSave({ rt: '', at_: '' }); e.code = 'login'; } throw e; }
+  catch (e) { if (/invalid_grant|interaction_required|login_required|unauthorized_client/.test(e.code || '')) { odSave({ rt: '', at_: '' }); e.code = 'login'; } throw e; }
 }
 async function odFetch(url, opt = {}) {
   const tok = await odToken();
   const r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + tok }, opt.headers || {}), credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }));
   if (r.status === 401) { odSave({ at_: '', exp: 0 }); }
   return r;
-}
-async function odGetRemote() { // → null(파일 없음) | { eTag, env }
-  const r = await odFetch(`${OD_GRAPH}:/${OD_FILE}?select=eTag,size,lastModifiedDateTime,@microsoft.graph.downloadUrl`);
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error('원드라이브 응답 ' + r.status);
-  const m = await r.json(), dl = m['@microsoft.graph.downloadUrl'];
-  return { eTag: m.eTag, meta: m, load: async () => { const f = await fetch(dl, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); if (!f.ok) throw new Error('파일 받기 실패 ' + f.status); return f.json(); } };
 }
 async function odOpenEnv(env, pw) {
   if (!env || env.fmt !== 'myvault') throw new Error('마이볼트 파일이 아니에요');
@@ -1495,38 +1583,36 @@ async function odSync(reason) {
   if (!odOn() || !S.key || S.readOnly || !navigator.onLine) return;
   if (OD.busy) { OD.again = true; return; }
   OD.busy = true; odSet('sync');
+  const P = odP();
   try {
     for (let tries = 0; tries < 3; tries++) {
-      const st = odState(), rem = await odGetRemote();
-      let changed = 0;
-      if (rem && rem.eTag !== st.eTag) { // 다른 기기에서 바뀜 → 받아서 합치기
-        let remote; try { remote = await odOpenEnv(await rem.load(), S.pw); } catch (e) { throw new Error('원드라이브 파일을 이 비밀번호로 열 수 없어요. 다른 기기에서 비밀번호를 바꿨는지 확인해 주세요'); }
+      const st = odState(), rem = await P.getRemote();
+      if (rem && rem.ver !== st.ver) { // 다른 기기에서 바뀜 → 받아서 합치기
+        let remote; try { remote = await odOpenEnv(await rem.load(), S.pw); } catch (e) { throw new Error(`${P.name}의 파일을 이 비밀번호로 열 수 없어요. 다른 기기에서 비밀번호를 바꿨는지 확인해 주세요`); }
         if (schemaOf(remote) > SCHEMA_VERSION) throw new Error('다른 기기의 앱이 더 새 버전이에요. 이 기기의 앱도 최신으로 바꿔 주세요');
         migrate(remote);
         const plan = computeMerge(S.db, remote, num(localStorage.getItem(LS_SYNC)));
-        changed = plan.added.length + plan.updated.length + plan.deleted.length + plan.conflicts.length + (plan.settings ? 1 : 0);
+        const changed = plan.added.length + plan.updated.length + plan.deleted.length + plan.conflicts.length + (plan.settings ? 1 : 0);
         if (changed) {
           await flush(); const cur = JSON.parse(localStorage.getItem(LS_VAULT)); cur.meta = Object.assign({}, cur.meta, { backupAt: now() }); localStorage.setItem(LS_BACKUP, JSON.stringify(cur));
           applyMerge(S.db, plan); await flush();
           if (!$('.modal')) render();
-          if (reason !== 'quiet') toast(`원드라이브에서 받아 합쳤어요: 추가 ${plan.added.length} · 변경 ${plan.updated.length + plan.conflicts.length} · 삭제 ${plan.deleted.length}`);
+          if (reason !== 'quiet') toast(`${P.name}에서 받아 합쳤어요: 추가 ${plan.added.length} · 변경 ${plan.updated.length + plan.conflicts.length} · 삭제 ${plan.deleted.length}`);
         }
-        odSave({ eTag: rem.eTag, digest: await sha256hex(JSON.stringify(odStrip(remote))) });
+        odSave({ ver: rem.ver, digest: await sha256hex(JSON.stringify(odStrip(remote))) });
       }
       const dig = await sha256hex(JSON.stringify(odStrip(S.db)));
       if (rem && dig === odState().digest) { localStorage.setItem(LS_SYNC, String(now())); break; }
-      // 이 기기에 새 내용 → 암호화해서 올리기 (다른 기기가 먼저 올렸으면 412 → 다시 받아서 합치기)
+      // 이 기기에 새 내용 → 암호화해서 올리기 (다른 기기가 먼저 올렸으면 다시 받아서 합치기)
       const dev = deviceInfo(), env = await seal(odStrip(S.db), S.key, S.salt, S.iter, { device: dev.label, deviceId: dev.id, exportedAt: now() });
-      const h = { 'Content-Type': 'application/octet-stream' }; if (rem) h['If-Match'] = rem.eTag; else h['If-None-Match'] = '*';
-      const r = await odFetch(`${OD_GRAPH}:/${OD_FILE}:/content`, { method: 'PUT', headers: h, body: JSON.stringify(env) });
-      if (r.status === 412 || r.status === 409) continue;
-      if (!r.ok) throw new Error('올리기 실패 ' + r.status);
-      const m = await r.json(); odSave({ eTag: m.eTag, digest: dig }); localStorage.setItem(LS_SYNC, String(now()));
+      const res = await P.put(JSON.stringify(env), rem && rem.ver === odState().ver ? rem : rem ? Object.assign({}, rem, { ver: odState().ver }) : null);
+      if (res === 'conflict') continue;
+      odSave({ ver: res.ver, digest: dig }); localStorage.setItem(LS_SYNC, String(now()));
       break;
     }
     odSave({ at: now() }); odSet('ok');
   } catch (e) {
-    if (e.code === 'login') odSet('login', '원드라이브 연결이 만료됐어요. 다시 연결해 주세요'); else odSet('err', e.message);
+    if (e.code === 'login') odSet('login', `${P.name} 연결이 만료됐어요. 다시 연결해 주세요`); else odSet('err', e.message);
   } finally {
     OD.busy = false;
     if (S.tab === 'settings' && !$('.modal') && S.db) render();
@@ -1537,43 +1623,47 @@ function odSchedule() { if (!odOn() || !S.key) return; clearTimeout(OD.timer); O
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.key) odSync(); else if (document.visibilityState === 'hidden' && S.key && OD.timer) { clearTimeout(OD.timer); odSync('quiet'); } });
 setInterval(() => { if (document.visibilityState === 'visible' && S.key) odSync('quiet'); }, 90000);
 window.addEventListener('online', () => { if (S.key) odSync('quiet'); });
-window.addEventListener('storage', e => { if (e.key === LS_OD && S.key && odOn() && !OD.busy) { toast('원드라이브에 연결됐어요'); odSync(); } else if (e.key === LS_OD && !S.key && OD.pendingStart && odOn()) { OD.pendingStart = false; odStartFromCloud(); } });
+window.addEventListener('storage', e => { if (e.key !== LS_OD || !odOn()) return; if (S.key && !OD.busy && !OD.wasOn) { OD.wasOn = true; toast(`${odName()}에 연결됐어요`); odSync(); } else if (!S.key && OD.pendingStart) { OD.pendingStart = false; odStartFromCloud(); } });
 
-async function odStartFromCloud() { // 새 기기: 원드라이브의 장부로 시작
+async function odStartFromCloud() { // 새 기기: 클라우드의 장부로 시작
   if (!odHttps()) return toast('앱을 https 주소로 열었을 때만 쓸 수 있어요');
-  if (!odCid()) { const c = prompt('앱 등록에서 받은 클라이언트 ID를 붙여 넣어 주세요'); if (!c) return; localStorage.setItem(LS_OD_CID, c.trim()); }
+  const c = odCfg(); if (!c.cid || (odP().secret && !c.secret)) { const code = prompt('PC 앱의 동기화·설정에서 복사한 "연결 코드"를 붙여 넣어 주세요'); if (!code) return; if (!odApplyCode(code)) return toast('연결 코드가 올바르지 않아요'); }
   if (!odOn()) { OD.pendingStart = true; return odLogin({ then: 'start' }); }
   try {
-    const rem = await odGetRemote(); if (!rem) return toast('원드라이브에 아직 장부가 없어요. 먼저 PC에서 원드라이브를 연결해 주세요');
+    const rem = await odP().getRemote(); if (!rem) return toast(`${odName()}에 아직 장부가 없어요. 먼저 PC에서 연결해 주세요`);
     const env = await rem.load();
     const pw = await askPassword('마스터 비밀번호', '장부를 만든 기기의 마스터 비밀번호를 입력해 주세요. 이 기기에서도 같은 비밀번호를 쓰게 돼요.'); if (pw === null) return;
     let db; try { db = await odOpenEnv(env, pw); } catch (e) { return toast('비밀번호가 맞지 않아요'); }
     if (schemaOf(db) > SCHEMA_VERSION) return toast('더 새 버전 앱에서 만든 장부예요. 앱을 최신으로 바꿔 주세요');
     localStorage.setItem(LS_SYNC, String(now()));
-    odSave({ eTag: rem.eTag, digest: await sha256hex(JSON.stringify(odStrip(db))) });
+    odSave({ ver: rem.ver, digest: await sha256hex(JSON.stringify(odStrip(db))) });
     startSession(db, await deriveKey(pw, unb64(env.kdf.salt), env.kdf.iter), unb64(env.kdf.salt), env.kdf.iter, pw); await flush();
-    toast('원드라이브의 장부를 불러왔어요');
-  } catch (e) { toast(e.code === 'login' ? '원드라이브에 다시 로그인해 주세요' : '불러오기 실패: ' + e.message); }
+    toast(`${odName()}의 장부를 불러왔어요`);
+  } catch (e) { toast(e.code === 'login' ? `${odName()}에 다시 로그인해 주세요` : '불러오기 실패: ' + e.message); }
 }
-function odAutoRelogin() { // 마이크로소프트가 브라우저 앱의 로그인 유지를 24시간으로 제한해서, 앱을 열 때 하루 한 번 조용히 다시 로그인(대개 화면 없이 바로 돌아옴)
-  const s = odState(); if (!s.linked || !odCid() || !odHttps() || !navigator.onLine || OD.loginErr || sessionStorage.getItem('mv_od_silent')) return false;
-  if (s.rt && now() - (s.authAt || 0) < 22 * 3600000) return false;
+function odAutoRelogin() { // 원드라이브는 브라우저 앱 로그인을 24시간으로 제한 → 앱을 열 때 하루 한 번 조용히 다시 로그인(대개 화면 없이 바로 돌아옴)
+  const s = odState(), c = odCfg(); if (!s.linked || !c.cid || !odHttps() || !navigator.onLine || OD.loginErr || sessionStorage.getItem('mv_od_silent')) return false;
+  if (s.rt && (!odP().daily || now() - (s.authAt || 0) < 22 * 3600000)) return false;
   sessionStorage.setItem('mv_od_silent', '1'); odLogin({ silent: true }); return true;
 }
-function odDisconnect() { if (!confirm('이 기기에서 원드라이브 연결을 끊을까요? 원드라이브에 있는 파일과 이 기기의 장부는 그대로 남아요.')) return; localStorage.removeItem(LS_OD); OD.keyCache.clear(); odSet(''); render(); toast('연결을 끊었어요'); }
+function odDisconnect() { if (!confirm(`이 기기에서 ${odName()} 연결을 끊을까요? 클라우드에 있는 파일과 이 기기의 장부는 그대로 남아요.`)) return; localStorage.removeItem(LS_OD); OD.keyCache.clear(); odSet(''); render(); toast('연결을 끊었어요'); }
 
 function odCard() {
-  const s = odState(), https = odHttps(), cid = odCid();
-  const stTxt = !https ? '<div class="warnbox">지금은 파일을 직접 연 상태라 원드라이브를 쓸 수 없어요. 안내대로 앱을 https 주소(예: GitHub Pages)에 올려서 그 주소로 열어 주세요. 파일로 옮기는 동기화는 아래에서 계속 쓸 수 있어요.</div>'
-    : odOn() ? `<div class="row"><div class="grow"><div class="t">연결됨 ${OD.status === 'sync' ? '· 동기화 중…' : ''}</div><div class="muted">마지막 동기화 ${s.at ? new Date(s.at).toLocaleString('ko-KR') : '-'}</div></div><button class="sm" data-act="odSyncNow">지금 동기화</button></div>
+  const s = odState(), https = odHttps(), c = odCfg(), P = odP(), linked = odOn();
+  const stTxt = !https ? '<div class="warnbox">지금은 파일을 직접 연 상태라 클라우드 동기화를 쓸 수 없어요. 안내대로 앱을 https 주소(GitHub Pages)에 올려서 그 주소로 열어 주세요. 파일로 옮기는 동기화는 아래에서 계속 쓸 수 있어요.</div>'
+    : linked ? `<div class="row"><div class="grow"><div class="t">${esc(P.name)} 연결됨 ${OD.status === 'sync' ? '· 동기화 중…' : ''}</div><div class="muted">마지막 동기화 ${s.at ? new Date(s.at).toLocaleString('ko-KR') : '-'}</div></div><button class="sm" data-act="odSyncNow">지금 동기화</button></div>
       ${OD.err ? `<div class="warnbox">${esc(OD.err)}</div>` : ''}
-      <div class="flex" style="margin-top:8px"><span class="muted sp" style="font-size:12px">값을 바꾸면 몇 초 뒤 자동으로 올리고, 앱을 열 때·화면으로 돌아올 때 받아서 합쳐요.</span><button class="sm ghost" data-act="odOff">연결 끊기</button></div>`
+      <div class="muted" style="font-size:12px;margin-top:6px">값을 바꾸면 몇 초 뒤 자동으로 올리고, 앱을 열 때·화면으로 돌아올 때 받아서 합쳐요.</div>
+      <div class="flex" style="margin-top:8px"><button class="sm" data-act="odCopyCode">📋 폰용 연결 코드 복사</button><span class="sp"></span><button class="sm ghost" data-act="odOff">연결 끊기</button></div>`
     : `${OD.status === 'login' || OD.err ? `<div class="warnbox">${esc(OD.err || '연결이 만료됐어요')}</div>` : ''}
-      ${OD_CLIENT_ID ? '' : `<label class="f">애플리케이션(클라이언트) ID</label><input id="odCid" value="${esc(cid)}" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off">`}
-      <label class="f">리디렉션 URI (앱 등록 때 이 주소를 그대로 넣어 주세요)</label><input readonly value="${esc(odRedirect())}" data-act="selAll">
-      <div class="acts" style="justify-content:flex-start"><button class="primary" data-act="odConnect">원드라이브 연결</button></div>`;
-  return `<div class="card"><h2>☁️ 원드라이브 자동 동기화</h2>
-    <div class="muted">이 기기에서 마스터 비밀번호로 암호화한 파일만 내 원드라이브의 앱 전용 폴더(앱 › 마이볼트)에 올려요. 마이크로소프트도 내용을 볼 수 없고, 앱은 원드라이브의 다른 파일에 접근하지 못해요.</div>
+      <div class="seg" style="margin:10px 0">${Object.entries(PROV).map(([k, p]) => `<button class="${c.prov === k ? 'on' : ''}" data-act="odProv" data-v="${k}">${p.name}</button>`).join('')}</div>
+      <label class="f">클라이언트 ID</label><input id="odCid" value="${esc(c.cid || '')}" placeholder="${c.prov === 'gd' ? '…apps.googleusercontent.com' : '00000000-0000-0000-0000-000000000000'}" autocomplete="off">
+      ${P.secret ? `<label class="f">클라이언트 보안 비밀번호 (GOCSPX-로 시작)</label><input id="odSecret" type="password" value="${esc(c.secret || '')}" autocomplete="off">` : ''}
+      <label class="f">리디렉션 URI (등록할 때 이 주소를 그대로 넣어 주세요)</label><input readonly value="${esc(odRedirect())}">
+      ${c.prov === 'gd' ? `<label class="f">자바스크립트 원본</label><input readonly value="${esc(location.origin)}">` : ''}
+      <div class="flex" style="margin-top:10px"><button class="primary" data-act="odConnect">${esc(P.name)} 연결</button><span class="muted" style="font-size:12px">이미 다른 기기에서 연결했다면 그 기기의 "연결 코드"를 <a href="#" data-act="odPasteCode">붙여 넣기</a></span></div>`;
+  return `<div class="card"><h2>☁️ 클라우드 자동 동기화</h2>
+    <div class="muted">이 기기에서 마스터 비밀번호로 암호화한 파일만 내 클라우드의 앱 전용 숨김 폴더에 올려요. 구글·마이크로소프트도 내용을 볼 수 없고, 앱은 드라이브의 다른 파일에 접근하지 못해요.</div>
     ${stTxt}</div>`;
 }
 
@@ -1653,7 +1743,7 @@ async function fetchDBn(ids) { // DBnomics: 미 국채금리(Fed H.15), 달러�
   return out;
 }
 async function fetchBLS(id) { // 미 노동통계국 v1 (키 불필요, 하루 25회 제한 → 12시간 캐시)
-  const j = await getJSON('https://api.bls.gov/publicAPI/v1/timeseries/data/' + id, 15000);
+  const Y = new Date().getFullYear(), j = await getJSON(`https://api.bls.gov/publicAPI/v1/timeseries/data/${id}?startyear=${Y - 9}&endyear=${Y}`, 20000); // v1은 최대 10년
   if (j.status !== 'REQUEST_SUCCEEDED') throw new Error((j.message || []).join(' ') || 'BLS 오류');
   const m = {};
   ((j.Results.series[0] || {}).data || []).forEach(d => { if (/^M\d\d$/.test(d.period) && d.period !== 'M13') m[`${d.year}-${d.period.slice(1)}`] = num(d.value); });
@@ -1735,6 +1825,12 @@ async function fetchHistory(q, fail) {
     if (D[DBN.us10y] && D[DBN.us10y].length) H.us10y = D[DBN.us10y];
     if (D[DBN.us10y] && D[DBN.us2y]) { const m = new Map(D[DBN.us2y]); H.spread = D[DBN.us10y].filter(x => m.has(x[0])).map(x => [x[0], Math.round((x[1] - m.get(x[0])) * 100) / 100]); }
   } catch (e) { fail.push('금리차·달러인덱스 그래프: ' + e.message); } })());
+  jobs.push((async () => { try { // PCE 물가 (미 경제분석국 BEA, DBnomics 경유, 월간)
+    const ids = ['BEA/NIPA-T20804/DPCERG-M', 'BEA/NIPA-T20804/DPCCRG-M'];
+    const j = await getJSON('https://api.db.nomics.world/v22/series?observations=1&series_ids=' + encodeURIComponent(ids.join(',')), 40000);
+    (j.series && j.series.docs || []).forEach(d => { const a = d.period.map((p, i) => [p, d.value[i]]).filter(x => typeof x[1] === 'number' && x[0] >= start.slice(0, 7)); if (a.length) H[d.series_code === 'DPCCRG-M' ? 'pcecore' : 'pce'] = a; });
+    if (!H.pce) throw new Error('데이터 없음');
+  } catch (e) { fail.push('PCE 물가: ' + e.message); } })());
   jobs.push((async () => { try {
     const j = await getJSON(`https://api.frankfurter.dev/v1/${start}..?base=USD&symbols=KRW,JPY`, 40000);
     const d = Object.entries(j.rates || {}).sort((a, b) => a[0] < b[0] ? -1 : 1);
@@ -1796,7 +1892,7 @@ async function refreshMarket(force) {
     const H = await fetchHistory(q, fail);
     M.hist = Object.assign(M.hist || {}, H); if (Object.keys(H).length) M.histAt = now();
   })());
-  if (force || !M.blsAt || now() - M.blsAt > 12 * 3600000) tasks.push((async () => {
+  if (force || !M.blsAt || now() - M.blsAt > 12 * 3600000 || Object.keys((M.bls || {}).unemp || {}).length < 40) tasks.push((async () => {
     const bls = {}; for (const [k, id] of Object.entries(BLS_SERIES)) { try { bls[k] = await fetchBLS(id); } catch (e) { fail.push('미 경제지표(' + k + '): ' + e.message); } }
     if (Object.keys(bls).length) { M.bls = Object.assign(M.bls || {}, bls); M.blsAt = now(); }
   })());
@@ -1831,7 +1927,7 @@ function parseSeriesCSV(text) { // 첫 열 날짜, 값 열은 CLOSE/VIXCLS/DCOIL
   const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim());
   if (lines.length < 2) throw new Error('내용이 비어 있어요');
   const head = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
-  let vi = head.findIndex(h => /^(close|vixcls|dcoilwtico|sp500|value|price|종가)$/i.test(h));
+  let vi = head.findIndex(h => /^(close|vixcls|dcoilwtico|sp500|baa10y|bamlh0a0hym2|value|price|종가)$/i.test(h));
   if (vi < 0) vi = head.length - 1;
   const toDate = d => { d = d.trim().replace(/^"|"$/g, ''); let m;
     if ((m = d.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/))) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
@@ -1847,14 +1943,15 @@ function tsHover(e) {
   const svg = e.target.closest && e.target.closest('svg.ts');
   document.querySelectorAll('svg.ts .hov').forEach(g => { if (!svg || g.parentNode !== svg) g.style.display = 'none'; });
   if (!svg) return;
-  const P = svg._pts || (svg._pts = JSON.parse(svg.dataset.pts)), [W, H, L, R, T, B, lo, hi] = svg.dataset.geo.split(',').map(Number), [pre, unit, dec] = JSON.parse(svg.dataset.fmt);
+  const P = svg._pts || (svg._pts = JSON.parse(svg.dataset.pts)), [W, H, L, R, T, B, lo, hi] = svg.dataset.geo.split(',').map(Number), [pre, unit, dec, l1, l2] = JSON.parse(svg.dataset.fmt);
   const bb = svg.getBoundingClientRect(), sx = (e.clientX - bb.left) / bb.width * W;
   const i = Math.max(0, Math.min(P.length - 1, Math.round((sx - L) / (W - L - R) * (P.length - 1))));
   const x = L + i * (W - L - R) / (P.length - 1), y = T + (hi - P[i][1]) / (hi - lo) * (H - T - B);
   const g = svg.querySelector('.hov'), [ln, dot, box, tx] = g.children;
   ln.setAttribute('x1', x); ln.setAttribute('x2', x); dot.setAttribute('cx', x); dot.setAttribute('cy', y);
   const d = P[i][0], wd = '일월화수목금토'[new Date(d + 'T12:00:00').getDay()];
-  tx.textContent = `${d.replace(/-/g, '.')} (${wd}) · ${pre}${P[i][1].toLocaleString('ko-KR', { maximumFractionDigits: dec })}${unit}`;
+  const fv = v => `${pre}${v.toLocaleString('ko-KR', { maximumFractionDigits: dec })}${unit}`, mon = /-01$/.test(d) && l1;
+  tx.textContent = `${mon ? d.slice(0, 7).replace('-', '.') : `${d.replace(/-/g, '.')} (${wd})`} · ${l1 ? l1 + ' ' : ''}${fv(P[i][1])}${P[i][2] != null ? ` · ${l2} ${fv(P[i][2])}` : ''}`;
   const tw = tx.textContent.length * 10.5 + 22, bx = Math.max(L, Math.min(W - R - tw, x - tw / 2)), by = y - T > 44 ? T : Math.min(H - B - 34, y + 10);
   box.setAttribute('x', bx); box.setAttribute('y', by); box.setAttribute('width', tw);
   tx.setAttribute('x', bx + 11); tx.setAttribute('y', by + 22);
@@ -1870,6 +1967,7 @@ $('#csvIn').addEventListener('change', async e => {
     const M = S.db.market = S.db.market || {};
     const mergeIn = (a, b) => { const m = new Map(a || []); b.forEach(([d, v]) => m.set(d, v)); return [...m.entries()].sort((x, y) => x[0] < y[0] ? -1 : 1); };
     if (csvTarget === 'vix') { M.vixHist = mergeIn(rows, M.vixHist || []); M.vixImported = f.name.slice(0, 40); }
+    else if (csvTarget === 'credit') { M.hist = M.hist || {}; M.hist.credit = mergeIn(M.hist.credit, rows); M.hist.creditSrc = f.name.slice(0, 40); M.hist.creditKind = /BAML|HYM|OAS/i.test(f.name) ? 'hy' : 'baa'; }
     else if (csvTarget === 'spx') { M.hist = M.hist || {}; M.hist.spx = mergeIn(M.hist.spx, rows); M.hist.spxImported = f.name.slice(0, 40); }
     else if (csvTarget === 'wti') { M.hist = M.hist || {}; M.hist.wti = mergeIn(M.hist.wti, rows); M.hist.wtiSrc = 'CSV 가져오기(' + f.name.slice(0, 30) + ')'; const w = M.hist.wti; M.items = M.items || {}; M.items.oil = { v: w[w.length - 1][1], chg: pctCh(w[w.length - 1][1], w[w.length - 2][1]), date: w[w.length - 1][0], src: 'WTI 현물(CSV)', at: now() }; }
     persist(); render();
@@ -1926,7 +2024,13 @@ document.addEventListener('click', async e => {
     case 'csvImport': csvTarget = d.v; $('#csvIn').click(); break;
     case 'fomcNote': { const r = await askValue(`FOMC ${d.v} 결과`, [{ k: 'n', label: '예: 동결 3.75~4.00% / 0.25%p 인하', value: (S.db.settings.fomcNotes || {})[d.v] || '' }]); if (r) { setSettings({ fomcNotes: Object.assign({}, S.db.settings.fomcNotes, { [d.v]: r.n.trim() }) }); render(); } break; }
     case 'export': exportVault(); break;
-    case 'odConnect': { const c = $('#odCid'); if (c) { const v = c.value.trim(); if (!/^[0-9a-f-]{36}$/i.test(v)) { toast('클라이언트 ID 형식이 아니에요 (8-4-4-4-12자리)'); break; } localStorage.setItem(LS_OD_CID, v); } odLogin(); break; }
+    case 'odConnect': { const cfg = odCfg(), v = ($('#odCid') || {}).value, sc = ($('#odSecret') || {}).value; cfg.cid = (v || '').trim(); if (sc !== undefined) cfg.secret = sc.trim();
+      if (cfg.prov === 'gd' ? !/\.apps\.googleusercontent\.com$/.test(cfg.cid) : !/^[0-9a-f-]{36}$/i.test(cfg.cid)) { toast('클라이언트 ID 형식이 아니에요'); break; }
+      if (cfg.prov === 'gd' && !cfg.secret) { toast('클라이언트 보안 비밀번호도 넣어 주세요'); break; }
+      localStorage.setItem(LS_OD_CFG, JSON.stringify(cfg)); odLogin(); break; }
+    case 'odProv': { const cfg = odCfg(); cfg.prov = d.v; localStorage.setItem(LS_OD_CFG, JSON.stringify(cfg)); render(); break; }
+    case 'odCopyCode': { const code = odCode(); try { await navigator.clipboard.writeText(code); toast('연결 코드를 복사했어요. 카톡 나와의 채팅 등으로 폰에 보내 주세요'); } catch (x) { prompt('아래 코드를 복사해 주세요', code); } break; }
+    case 'odPasteCode': { e.preventDefault(); const code = prompt('다른 기기에서 복사한 연결 코드를 붙여 넣어 주세요'); if (code && odApplyCode(code)) { render(); odLogin(); } else if (code) toast('연결 코드가 올바르지 않아요'); break; }
     case 'odReconnect': odLogin(); break;
     case 'odSyncNow': odSync(); break;
     case 'odOff': odDisconnect(); break;
@@ -2035,7 +2139,7 @@ if (!window.crypto || !crypto.subtle) {
     if (odAutoRelogin()) return; // 하루 한 번 조용히 다시 로그인하러 잠깐 이동
     renderLock();
     if (OD.justLoggedIn === 'start') odStartFromCloud();
-    else if (OD.justLoggedIn) toast('원드라이브에 연결됐어요. 잠금을 풀면 동기화를 시작해요');
+    else if (OD.justLoggedIn) toast(`${odName()}에 연결됐어요. 잠금을 풀면 동기화를 시작해요`);
   })();
 }
 </script>
