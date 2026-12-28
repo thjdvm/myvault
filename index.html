@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- 외부 통신 제한: 아래 시세·환율·경제지표 주소 9곳 외에는 어떤 서버에도 연결할 수 없습니다 (시세 연동을 켰을 때만 사용) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://api.frankfurter.dev https://open.er-api.com https://api.upbit.com https://finnhub.io https://apis.data.go.kr https://api.db.nomics.world https://api.bls.gov https://api.eia.gov https://api.coingecko.com https://www.alphavantage.co https://oauth2.googleapis.com https://www.googleapis.com https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://*.livefilestore.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://api.investing.com https://api.frankfurter.dev https://open.er-api.com https://api.upbit.com https://finnhub.io https://apis.data.go.kr https://api.db.nomics.world https://api.bls.gov https://api.eia.gov https://api.coingecko.com https://www.alphavantage.co https://oauth2.googleapis.com https://www.googleapis.com https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://*.livefilestore.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#3182f6">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -143,7 +143,7 @@ th{color:var(--sub);font-weight:600;font-size:12px}
    ========================================================= */
 
 const APP_VER = 1;            // 암호화 파일(봉투) 형식 버전
-const SCHEMA_VERSION = 4;     // 데이터 구조 버전: 구조를 바꿀 때마다 올리고 MIGRATIONS에 변환 규칙 추가
+const SCHEMA_VERSION = 5;     // 데이터 구조 버전: 구조를 바꿀 때마다 올리고 MIGRATIONS에 변환 규칙 추가
 const CURS = ['KRW', 'USD', 'JPY', 'EUR'];
 const CUR_SYM = { KRW: '₩', USD: '$', JPY: '¥', EUR: '€' };
 const KDF_ITER = 600000;
@@ -155,7 +155,9 @@ const CLS_COLOR = ['#3182f6','#7c5cff','#16a34a','#f5b100','#ff6b6b','#ff8a00','
 const EXP_CATS = ['식비','카페·간식','교통','쇼핑','생활','주거·통신','의료·건강','문화·여가','교육','경조사','여행','기타'];
 const EXP_ICON = {'식비':'🍚','카페·간식':'☕','교통':'🚇','쇼핑':'🛍','생활':'🧺','주거·통신':'🏠','의료·건강':'💊','문화·여가':'🎬','교육':'📚','경조사':'💐','여행':'✈️','기타':'📦'};
 const INC_CATS = ['급여','부수입','상여','금융수입','용돈','기타'];
-const ACC_TYPES = ['입출금','예금','적금','파킹·CMA','증권','외화','연금','기타'];
+const ACC_TYPES = ['입출금','예금','적금','파킹·CMA','증권','연금저축','IRP','ISA','외화','연금','기타'];
+const TAX_TYPES = ['연금저축','IRP','ISA'];
+const INVEST_TYPES = ['증권','연금','연금저축','IRP','ISA'];
 const ASSET_CATS = ['부동산','자동차','보증금','연금·퇴직금','현금','귀금속','기타'];
 const PALETTE = ['#3182f6','#7c5cff','#16a34a','#f5b100','#ff6b6b','#ff8a00','#00b8d9','#e64980','#8b95a1','#2f9e44','#845ef7','#495057'];
 
@@ -252,6 +254,24 @@ const MIGRATIONS = {
   },
   3: db => { // v3 → v4: 메모 탭
     db.memos = Array.isArray(db.memos) ? db.memos : [];
+  },
+  4: db => { // v4 → v5: 보험·연금 탭의 연금저축·IRP·ISA를 계좌로 옮김 (계좌 하나에서 잔액·종목·절세 납입을 함께 관리)
+    db.accounts = db.accounts || []; db.ins = db.ins || [];
+    const t = Date.now(), norm = x => String(x || '').replace(/\s+/g, '').toLowerCase();
+    db.ins.forEach((i, k) => {
+      if (i.deleted || !['연금저축', 'IRP', 'ISA'].includes(i.kind)) return;
+      const tax = { ytd: i.ytd ?? '', monthly: i.premium ?? '', start: i.start || '' };
+      const same = db.accounts.find(a => !a.deleted && norm(a.name) === norm(i.name));
+      if (same) { // 이미 같은 이름의 계좌가 있으면 그 계좌에 절세 정보를 붙임
+        if (!['연금저축', 'IRP', 'ISA'].includes(same.type)) same.type = i.kind;
+        Object.keys(tax).forEach(f => { if (same[f] === undefined || same[f] === '') same[f] = tax[f]; });
+        if (!same.maturity && i.end) same.maturity = i.end;
+        if (i.memo) same.memo = [same.memo, i.memo].filter(Boolean).join('\n');
+        same.updatedAt = t;
+      } else db.accounts.push(Object.assign({ id: 'acc_' + i.id, name: i.name, bank: i.insurer || '', number: '', type: i.kind, cur: 'KRW', purpose: '절세', balance: 0, rate: '', maturity: i.end || '',
+        inPortfolio: true, pcls: '현금성', memo: i.memo || '', createdAt: i.createdAt || t, updatedAt: t }, tax)); // 기기마다 같은 id가 나오도록 원래 id에서 만듦
+      db.ins[k] = { id: i.id, deleted: true, updatedAt: t };
+    });
   }
 };
 const schemaOf = db => (db && db.meta && (db.meta.schema || db.meta.v)) || 1;
@@ -717,10 +737,10 @@ VIEWS.accounts = () => {
     const groups = ACC_TYPES.map(tp => [tp, accs.filter(a => (a.type || '기타') === tp)]).filter(g => g[1].length);
     return head + `<div class="card hero"><div class="muted">계좌 잔액 합계</div><div class="big">${won(sum(accs, accValue))}</div><div class="muted">${accs.length}개 계좌</div></div>` +
       (groups.map(([tp, list]) => `<div class="card"><h2>${esc(tp)}<span class="sp"></span><span class="muted">${wonShort(sum(list, accValue))}</span></h2>${list.map(a => `
-        <div class="row"><div class="ico">🏦</div>
+        <div class="row" id="acc-${a.id}"><div class="ico">${TAX_TYPES.includes(a.type) ? '👵' : '🏦'}</div>
           <div class="grow click" data-act="edit" data-c="accounts" data-id="${a.id}"><div class="t">${esc(a.name)}</div>
             <div class="muted">${esc(a.bank)} <span class="money">${esc(a.number)}</span></div>
-            <div style="margin-top:3px">${a.purpose ? `<span class="tag b">${esc(a.purpose)}</span>` : ''}${a.cur && a.cur !== 'KRW' ? `<span class="tag o">${esc(a.cur)}</span>` : ''}${a.inPortfolio ? '<span class="tag g">포트폴리오</span>' : ''}${num(a.rate) ? `<span class="tag">연 ${esc(a.rate)}%</span>` : ''}${a.maturity ? `<span class="tag ${daysBetween(today(), a.maturity) <= 30 ? 'o' : ''}">만기 ${esc(a.maturity)} ${dday(a.maturity)}</span>` : ''}</div></div>
+            <div style="margin-top:3px">${a.purpose ? `<span class="tag b">${esc(a.purpose)}</span>` : ''}${a.cur && a.cur !== 'KRW' ? `<span class="tag o">${esc(a.cur)}</span>` : ''}${a.inPortfolio ? '<span class="tag g">포트폴리오</span>' : ''}${TAX_TYPES.includes(a.type) ? `<span class="tag">올해 납입 ${wonShort(num(a.ytd))}</span>` : ''}${num(a.rate) ? `<span class="tag">연 ${esc(a.rate)}%</span>` : ''}${a.maturity ? `<span class="tag ${daysBetween(today(), a.maturity) <= 30 ? 'o' : ''}">만기 ${esc(a.maturity)} ${dday(a.maturity)}</span>` : ''}</div></div>
           <div class="amt">${accAmt(a)}<div>${a.number ? `<button class="ghost sm" data-act="copy" data-v="${esc(a.bank + ' ' + a.number)}">번호 복사</button>` : ''}</div></div>
         </div>${accHoldings(a)}`).join('')}</div>`).join('') || '<div class="card empty">첫 계좌를 추가해 보세요</div>');
   }
@@ -749,7 +769,7 @@ VIEWS.accounts = () => {
 
 function accHoldings(a) {
   const hl = holdingsIn(a.id);
-  if (!hl.length && !['증권', '연금'].includes(a.type)) return '';
+  if (!hl.length && !INVEST_TYPES.includes(a.type)) return '';
   S.openA = S.openA || {};
   const open = S.openA[a.id], v = sum(hl, hValue), c = sum(hl, hCost), r = c ? (v - c) / c * 100 : 0;
   return `<div class="acch"><div class="flex">${hl.length ? `<button class="ghost sm" data-act="tglA" data-v="${a.id}">📈 종목 ${hl.length}개 · ${wonShort(v)} <span class="${r >= 0 ? 'pos' : 'neg'}">${pct(r, 1)}</span> ${open ? '▴' : '▾'}</button>` : '<span class="muted">아직 종목이 없어요</span>'}<span class="sp"></span><button class="sm" data-act="addH" data-v="${a.id}">+ 종목</button></div>
@@ -924,7 +944,7 @@ function sahmAt(m, ym) { // 샴 규칙: 최근 3개월 평균 실업률 − 직�
   return prev.length >= 6 ? Math.round((cur - Math.min(...prev)) * 100) / 100 : null;
 }
 const RANGES = [['1w', '1주', 0.25], ['1m', '1개월', 1], ['6m', '6개월', 6], ['1y', '1년', 12], ['5y', '5년', 60], ['10y', '10년', 120]];
-const mHist = k => { const M = S.db.market || {}; if (ECON_KEYS.includes(k)) return econSeries(k); if (k === 'vix') return (M.vixHist && M.vixHist.length ? M.vixHist : M.vixyHist) || []; if (k === 'wti') { const H = M.hist || {}, r = H.wti || [], e = (H.wtiEst || []).filter(x => !r.length || x[0] > r[r.length - 1][0]); return e.length ? r.concat(e) : r; } return (M.hist || {})[k] || []; };
+const mHist = k => { const M = S.db.market || {}; if (ECON_KEYS.includes(k)) return econSeries(k); if (k === 'vix') return (M.vixHist && M.vixHist.length ? M.vixHist : M.vixyHist) || []; if (k === 'kospi') { const r = (M.hist || {}).kospi || [], e = (M.kospiLive || []).filter(x => !r.length || x[0] > r[r.length - 1][0]); return e.length ? r.concat(e) : r; } if (k === 'wti') { const H = M.hist || {}, r = H.wti || [], e = (H.wtiEst || []).filter(x => !r.length || x[0] > r[r.length - 1][0]); return e.length ? r.concat(e) : r; } return (M.hist || {})[k] || []; };
 const daysAgo = n => ymd(new Date(Date.now() - n * 86400000));
 const lastV = p => p && p.length ? p[p.length - 1][1] : null;
 const valAgo = (p, days) => { const lim = daysAgo(days), far = daysAgo(days + Math.max(10, days * 0.1)); let v = null; for (const x of p) { if (x[0] <= lim) v = x[0] >= far ? x[1] : null; else break; } return v; }; // 그 무렵 값이 없으면(데이터 공백) null
@@ -1097,7 +1117,7 @@ VIEWS.market = () => {
   <h3 style="margin:18px 4px 8px">2층 · 시장 가격</h3>
   <div class="grid">
     ${chartCard('spx', 'S&P 500', { dec: 2, color: '#f04452', note: H.spxImported ? `가져온 CSV(${H.spxImported}) + 업데이트할 때마다 기록한 값` : '과거 데이터는 FRED CSV로 채우고, 그 뒤로는 업데이트할 때마다 이어서 기록돼요.', empty: '아래 FRED 링크에서 CSV를 받아 "가져오기"를 누르면 10년치가 채워져요.', csv: [['FRED SP500', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500']] })}
-    ${chartCard('kospi', '코스피', { dec: 2, color: '#0ca678', note: '금융위원회 지수시세 (전 영업일 종가)', empty: '공공데이터포털 키를 넣고 시장 데이터 업데이트를 누르면 10년치가 채워져요.' })}
+    ${chartCard('kospi', '코스피', { dec: 2, color: '#0ca678', note: '과거: 금융위원회 지수시세 · 최근: Investing.com (장중 값 포함)', empty: '공공데이터포털 키를 넣고 시장 데이터 업데이트를 누르면 10년치가 채워져요.' })}
     ${chartCard('usdkrw', '원/달러 환율', { dec: 1, unit: '원', color: '#3182f6', note: 'ECB 기준환율' })}
     ${chartCard('gold', `금 <span class="muted" style="font-size:12px">${esc(H.goldUnit || '')}</span>`, { dec: H.goldUnit === '$/oz' ? 1 : 0, unit: H.goldUnit === '원/g' ? '원' : '', pre: H.goldUnit === '$/oz' ? '$' : '', color: '#f5b100', note: H.goldSrc || '' })}
     ${chartCard('wti', 'WTI 원유 <span class="muted" style="font-size:12px">$/배럴</span>', { dec: 2, pre: '$', color: '#495057', note: (H.wtiSrc || 'WTI 현물가격') + ((H.wtiEst || []).some(x => !(H.wti || []).length || x[0] > H.wti[H.wti.length - 1][0]) ? ` · ${H.wti && H.wti.length ? H.wti[H.wti.length - 1][0] : ''} 이후는 USO 등락으로 추정` : ' (수일 지연)'), csv: [['FRED DCOILWTICO', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILWTICO']] })}
@@ -1277,9 +1297,9 @@ VIEWS.subs = () => {
 /* ===== 보험·연금 ===== */
 VIEWS.ins = () => {
   const st = S.db.settings, is = live('ins');
-  const cover = is.filter(i => !['연금저축', 'IRP', 'ISA'].includes(i.kind));
-  const tax = is.filter(i => ['연금저축', 'IRP', 'ISA'].includes(i.kind));
-  const ps = sum(tax.filter(i => i.kind === '연금저축'), i => num(i.ytd)), irp = sum(tax.filter(i => i.kind === 'IRP'), i => num(i.ytd)), isa = sum(tax.filter(i => i.kind === 'ISA'), i => num(i.ytd));
+  const cover = is.filter(i => !TAX_TYPES.includes(i.kind));
+  const tax = live('accounts').filter(a => TAX_TYPES.includes(a.type)); // 연금저축·IRP·ISA는 계좌에서 관리
+  const ps = sum(tax.filter(a => a.type === '연금저축'), a => num(a.ytd)), irp = sum(tax.filter(a => a.type === 'IRP'), a => num(a.ytd)), isa = sum(tax.filter(a => a.type === 'ISA'), a => num(a.ytd));
   const L = st.limits, psC = Math.min(ps, L.pension), totC = Math.min(psC + irp, L.pensionIrp), rate = st.taxLow ? 16.5 : 13.2;
   return `<div class="grid"><div class="card hero"><div class="flex"><div class="sp"><div class="muted">월 보험료 합계</div><div class="big">${won(sum(cover, i => num(i.premium)))}</div><div class="muted">${cover.length}개 보험</div></div><button class="primary sm" data-act="add" data-c="ins">+ 추가</button></div></div>
     <div class="card"><h2>올해 절세 계좌 현황</h2>
@@ -1290,7 +1310,9 @@ VIEWS.ins = () => {
       <div class="muted" style="margin-top:6px;font-size:12px">한도·공제율은 기본값이며 세법 변경 시 설정에서 고칠 수 있어요. 공제율 기준(총급여 5,500만원 이하 여부)도 설정에서 바꿔요.</div>
     </div></div>
   <div class="card" style="margin-top:12px"><h2>보험</h2>${cover.map(i => `<div class="row click" data-act="edit" data-c="ins" data-id="${i.id}"><div class="ico">🛡</div><div class="grow"><div class="t">${esc(i.name)}</div><div class="muted">${esc(i.insurer)} · ${esc(i.kind)}${i.end ? ' · 만기 ' + esc(i.end) : ''}</div>${i.coverage ? `<div class="muted" style="margin-top:3px;white-space:pre-line">${esc(i.coverage)}</div>` : ''}</div><div class="amt">${won(num(i.premium))}<div class="muted">/월</div></div></div>`).join('') || '<div class="empty">가입한 보험의 보장 내용과 만기를 정리해 보세요</div>'}</div>
-  <div class="card"><h2>연금·절세 계좌</h2>${tax.map(i => `<div class="row click" data-act="edit" data-c="ins" data-id="${i.id}"><div class="ico">👵</div><div class="grow"><div class="t">${esc(i.name)}</div><div class="muted">${esc(i.insurer)} · ${esc(i.kind)} · 월 ${wonShort(num(i.premium))}</div></div><div class="amt">${wonShort(num(i.ytd))}<div class="muted">올해 납입</div></div></div>`).join('') || '<div class="empty">연금저축·IRP·ISA를 등록하면 세액공제를 계산해 드려요</div>'}</div>`;
+  <div class="card"><h2>연금·절세 계좌<span class="sp"></span><button class="sm" data-act="addTaxAcc">+ 계좌 추가</button></h2>${tax.map(a => { const hl = holdingsIn(a.id), hv = sum(hl, hValue), hc = sum(hl, hCost), tot = accValue(a) + hv, r = hc ? (hv - hc) / hc * 100 : null;
+      return `<div class="row click" data-act="goAcc" data-v="${a.id}"><div class="ico">👵</div><div class="grow"><div class="t">${esc(a.name)} <span class="tag b">${esc(a.type)}</span></div><div class="muted">${esc(a.bank || '')}${num(a.monthly) ? ' · 월 ' + wonShort(num(a.monthly)) : ''} · 올해 납입 ${wonShort(num(a.ytd))}${a.maturity ? ' · 만기 ' + esc(a.maturity) : ''}</div><div class="muted">예수금 ${wonShort(accValue(a))} · 종목 ${hl.length}개 ${wonShort(hv)}${r != null ? ` <span class="${r >= 0 ? 'pos' : 'neg'}">${pct(r, 1)}</span>` : ''}</div></div><div class="amt">${wonShort(tot)}<div class="muted">평가금액</div></div></div>`; }).join('') || '<div class="empty">연금저축·IRP·ISA 계좌를 추가하면 세액공제·한도를 계산해 드려요</div>'}
+    <div class="muted" style="margin-top:6px">이 계좌들은 계좌·카드 탭에서 관리돼요. 예수금, 종목, 올해 납입액을 거기서 바꾸면 여기와 포트폴리오에 같이 반영돼요.</div></div>`;
 };
 
 /* ===== 동기화·설정 ===== */
@@ -1358,7 +1380,8 @@ const FORMS = {
   accounts: { title: '계좌', fields: [
     ['name', '계좌 별칭', 'text', { req: 1, ph: '예: 월급통장' }], ['bank', '은행·증권사', 'text'], ['number', '계좌번호', 'text', { ph: '000-000-000000' }],
     ['type', '종류', 'select', { opts: ACC_TYPES }], ['cur', '통화', 'select', { opts: CURS }], ['purpose', '용도', 'text', { ph: '예: 생활비, 비상금, 카드대금' , chips: ['생활비', '비상금', '월급', '카드대금', '저축', '투자', '공과금'] }],
-    ['balance', '잔액 (해당 통화 금액)', 'number'], ['rate', '금리 (%)', 'number'], ['maturity', '만기일', 'date'],
+    ['balance', '잔액 (해당 통화 금액, 증권 계좌는 예수금)', 'number'], ['rate', '금리 (%)', 'number', { when: r => !TAX_TYPES.includes(r.type) }],
+    ['ytd', '올해 납입액 (원)', 'money', { when: r => TAX_TYPES.includes(r.type) }], ['monthly', '월 납입액 (원)', 'money', { when: r => TAX_TYPES.includes(r.type) }], ['start', '가입일', 'date', { when: r => TAX_TYPES.includes(r.type) }], ['maturity', '만기일', 'date'],
     ['inPortfolio', '포트폴리오 비중 계산에 포함 (증권 예수금, 달러 예금 등)', 'check'], ['pcls', '포함 시 자산군', 'select', { opts: ['현금성'].concat(CLS.filter(c => c !== '현금성')) }], ['memo', '메모', 'textarea']] },
   cards: { title: '카드', fields: [
     ['name', '카드 이름', 'text', { req: 1 }], ['issuer', '카드사', 'text'], ['kind', '종류', 'select', { opts: ['신용', '체크'] }], ['last4', '카드번호 끝 4자리', 'text'], ['expiry', '유효기간 (MM/YY)', 'text'],
@@ -1388,8 +1411,8 @@ const FORMS = {
     ['name', '이름', 'text', { req: 1 }], ['category', '종류', 'chips', { opts: ['구독', '통신', '보험', '공과금', '회비', '기타'] }], ['amount', '금액 (원)', 'money'],
     ['cycle', '주기', 'seg', { opts: ['월', '연'] }], ['nextDate', '다음 결제일', 'date'], ['method', '결제수단', 'select', { opts: () => methodOptions() }], ['memo', '메모', 'textarea']] },
   ins: { title: '보험·연금', fields: [
-    ['name', '상품명', 'text', { req: 1 }], ['insurer', '회사', 'text'], ['kind', '종류', 'select', { opts: ['실손', '건강·암', '종신', '정기', '자동차', '운전자', '화재', '저축성', '연금저축', 'IRP', 'ISA', '기타'] }],
-    ['premium', '월 납입액 (원)', 'money'], ['ytd', '올해 납입액 (연금·ISA)', 'money'], ['start', '가입일', 'date'], ['end', '만기일', 'date'],
+    ['name', '상품명', 'text', { req: 1 }], ['insurer', '회사', 'text'], ['kind', '종류', 'select', { opts: ['실손', '건강·암', '종신', '정기', '자동차', '운전자', '화재', '저축성', '연금보험', '기타'] }],
+    ['premium', '월 보험료 (원)', 'money'], ['start', '가입일', 'date'], ['end', '만기일', 'date'],
     ['coverage', '보장 내용', 'textarea', { ph: '암 진단비 3천만원\n입원 일당 3만원' }], ['memo', '메모', 'textarea']] }
 };
 
@@ -1419,6 +1442,7 @@ function defaultsFor(c) {
 function drawForm() {
   const { c, id, rec } = formState, def = FORMS[c];
   const body = def.fields.map(([k, label, t, o = {}]) => {
+    if (o.when && !o.when(rec)) return '';
     const v = rec[k] ?? '';
     const opts = o.opts ? (typeof o.opts === 'function' ? o.opts(rec) : o.opts) : [];
     if (t === 'seg') return `<div class="seg" style="margin:6px 0 4px">${opts.map(x => `<button type="button" class="${v === x ? 'on' : ''}" data-act="fset" data-k="${k}" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
@@ -1438,6 +1462,7 @@ function drawForm() {
     f.addEventListener('input', e => { if (e.target.dataset.money) { const raw = e.target.value.replace(/[^0-9.-]/g, ''); if (raw) e.target.value = num(raw).toLocaleString('ko-KR'); } });
     const first = f.querySelector(c === 'tx' ? 'input[name=amount]' : c === 'holdings' ? 'input[name=ticker]' : 'input,select'); if (first && !id) setTimeout(() => first.focus(), 60);
     if (c === 'holdings') tickerAutofill(f, !id);
+    if (c === 'accounts') f.elements.type.addEventListener('change', () => { readForm(); if (TAX_TYPES.includes(formState.rec.type) && !id) { formState.rec.inPortfolio = true; if (!formState.rec.purpose) formState.rec.purpose = '절세'; } drawForm(); });
   });
 }
 function tickerAutofill(f, fresh) {
@@ -1900,6 +1925,16 @@ async function fetchKRX(code, key) { // 국내 주식 → ETF 순서로 조회. 
   }
   throw err || new Error('종목을 찾지 못함');
 }
+const INV_ID = { kospi: 37426, kosdaq: 38016 };
+async function fetchInvesting(k) { // Investing.com 지수 일별 (당일 장중 값 포함, 키 불필요, 비공식) → {v, chg, date, rows}
+  const end = today(), start = ymd(new Date(Date.now() - 20 * 86400000));
+  const r = await fetch(`https://api.investing.com/api/financialdata/historical/${INV_ID[k]}?start-date=${start}&end-date=${end}&time-frame=Daily&add-missing-rows=false`, { headers: { 'domain-id': 'kr' } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const rows = ((await r.json()).data || []).map(x => ({ d: String(x.rowDateTimestamp || '').slice(0, 10), v: num(x.last_closeRaw), chg: num(x.change_precentRaw) })).filter(x => x.d && x.v > 0).sort((a, b) => a.d < b.d ? -1 : 1);
+  if (!rows.length) throw new Error('데이터 없음');
+  const l = rows[rows.length - 1];
+  return { v: Math.round(l.v * 100) / 100, chg: l.chg, date: l.d.replace(/-/g, ''), rows: rows.map(x => [x.d, Math.round(x.v * 100) / 100]) };
+}
 async function fetchKRIndex(name, key) { // 코스피·코스닥 (금융위원회_지수시세정보)
   let j, err;
   for (const ep of ['GetMarketIndexInfoService_V3/getStockMarketIndex_V3', 'GetMarketIndexInfoService_V2/getStockMarketIndex_V2']) { // 최신 V3 우선, 옛 키는 V2
@@ -2066,8 +2101,12 @@ async function refreshMarket(force) {
       if (r && it.k === 'vix') { const hk = label === it.label ? 'vixHist' : 'vixyHist', arr = M[hk] = M[hk] || [], td = today(); if (arr.length && arr[arr.length - 1][0] === td) arr[arr.length - 1][1] = r.p; else arr.push([td, r.p]); if (arr.length > 4000) arr.splice(0, arr.length - 4000); }
     }
   })()); else fail.push('미국 지수·VIX·금·유가: Finnhub 키가 필요해요');
-  if (q.dataGoKey) tasks.push((async () => { for (const [k, n] of [['kospi', '코스피'], ['kosdaq', '코스닥']]) { try { const r = await fetchKRIndex(n, q.dataGoKey); put(k, { v: r.v, chg: r.chg, date: r.date, src: '금융위원회' }); } catch (e) { fail.push(n + ': ' + e.message); } } })());
-  else fail.push('코스피·코스닥: 공공데이터포털 키가 필요해요');
+  tasks.push((async () => { for (const [k, n] of [['kospi', '코스피'], ['kosdaq', '코스닥']]) { // 당일 값은 Investing.com, 안 되면 금융위원회(전 영업일)
+    let err = '';
+    try { const r = await fetchInvesting(k); put(k, { v: r.v, chg: r.chg, date: r.date, src: 'Investing.com' }); if (k === 'kospi') M.kospiLive = r.rows; continue; } catch (e) { err = e.message; }
+    if (q.dataGoKey) { try { const r = await fetchKRIndex(n, q.dataGoKey); put(k, { v: r.v, chg: r.chg, date: r.date, src: '금융위원회 (전 영업일)' }); fail.push(n + ' 당일 값: ' + err + ' → 금융위원회 자료로 대신 표시'); } catch (e) { fail.push(n + ': ' + e.message); } }
+    else fail.push(n + ': 당일 값을 못 받았고(' + err + ') 공공데이터포털 키도 없어요');
+  } })());
   if (force || !M.histAt || now() - M.histAt > 12 * 3600000) tasks.push((async () => {
     const H = await fetchHistory(q, fail);
     M.hist = Object.assign(M.hist || {}, H); if (Object.keys(H).length) M.histAt = now();
@@ -2175,6 +2214,8 @@ document.addEventListener('click', async e => {
     case 'tab': S.tab = d.v; render(); window.scrollTo(0, 0); break;
     case 'sub': S.sub[d.k] = d.v; render(); break;
     case 'tgl': S.openT = S.openT || {}; S.openT[d.v] = !S.openT[d.v]; if (S.tab !== 'portfolio') { S.tab = 'portfolio'; S.openT[d.v] = true; } render(); break;
+    case 'goAcc': S.tab = 'accounts'; S.sub.accounts = 'acc'; S.openA = S.openA || {}; S.openA[d.v] = true; render(); setTimeout(() => { const el = document.getElementById('acc-' + d.v); if (el) { el.scrollIntoView({ block: 'center' }); el.style.transition = 'background .6s'; el.style.background = 'var(--blue-soft)'; setTimeout(() => el.style.background = '', 1200); } }, 30); break;
+    case 'addTaxAcc': openForm('accounts', null, { type: '연금저축', inPortfolio: true, purpose: '절세' }); break;
     case 'tglA': S.openA = S.openA || {}; S.openA[d.v] = !S.openA[d.v]; render(); break;
     case 'addH': e.stopPropagation(); openForm('holdings', null, { account: d.v }); break;
     case 'add': openForm(d.c); break;
@@ -2290,9 +2331,9 @@ function sampleDB() {
     .forEach(([name, category, amount, cycle, day, method]) => { const d = new Date(); const nd = cycle === '연' ? ymd(new Date(d.getFullYear(), d.getMonth() + 2, 3)) : ymd(new Date(d.getFullYear(), d.getMonth(), day)); R('subs', { name, category, amount, cycle, nextDate: nd, method }); });
   R('ins', { name: '실손의료보험', insurer: '삼성화재', kind: '실손', premium: 38000, start: '2022-05-01', coverage: '입원·통원 실손 보장\n비급여 3대 특약 포함' });
   R('ins', { name: '암보험', insurer: '한화생명', kind: '건강·암', premium: 42000, start: '2023-01-15', end: '2063-01-15', coverage: '일반암 진단비 5,000만원\n유사암 1,000만원' });
-  R('ins', { name: '연금저축펀드', insurer: '미래에셋증권', kind: '연금저축', premium: 300000, ytd: 3600000 });
-  R('ins', { name: 'IRP', insurer: '미래에셋증권', kind: 'IRP', premium: 100000, ytd: 1200000 });
-  R('ins', { name: '중개형 ISA', insurer: '미래에셋증권', kind: 'ISA', premium: 500000, ytd: 6000000 });
+  R('accounts', { name: '연금저축펀드', bank: '미래에셋증권', type: '연금저축', cur: 'KRW', purpose: '절세', balance: 200000, monthly: 300000, ytd: 3600000, inPortfolio: true, pcls: '현금성' });
+  R('accounts', { name: 'IRP', bank: '미래에셋증권', type: 'IRP', cur: 'KRW', purpose: '절세', balance: 1200000, monthly: 100000, ytd: 1200000, inPortfolio: true, pcls: '현금성' });
+  R('accounts', { name: '중개형 ISA', bank: '미래에셋증권', type: 'ISA', cur: 'KRW', purpose: '절세', balance: 500000, monthly: 500000, ytd: 6000000, inPortfolio: true, pcls: '현금성' });
   // 가계부: 이번 달 + 지난 5개월
   const memos = { '식비': ['점심', '저녁 외식', '장보기', '배달'], '카페·간식': ['스타벅스', '편의점', '베이커리'], '교통': ['지하철', '택시', '주유'], '쇼핑': ['옷', '생활용품', '온라인 쇼핑'], '생활': ['세탁', '미용실'], '문화·여가': ['영화', '책', '공연'], '의료·건강': ['약국', '병원'] };
   let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
