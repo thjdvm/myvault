@@ -465,7 +465,8 @@ function tickerMeta(t) {
 async function lookupTicker(t, m) { // 종목코드만 보냄 → {name, cls?, price, chg, src}
   const q = S.db.settings.quotes; t = tkNorm(t);
   if (m.kind === 'kr') {
-    if (!q.dataGoKey) throw new Error('공공데이터포털 키가 없어요');
+    try { const r = (await fetchKrLive([t]))[t]; if (r) return { name: r.name, cls: clsByName(r.name) || '국내주식', price: r.v, chg: r.chg, src: '실시간' }; } catch (e) { }
+    if (!q.dataGoKey) throw new Error('ETF는 공공데이터포털 키가 있어야 찾을 수 있어요');
     const r = await fetchKRX(t, q.dataGoKey);
     return { name: r.name, cls: clsByName(r.name) || '국내주식', price: r.price, chg: r.chg, src: '종가 ' + String(r.date).slice(4, 6) + '/' + String(r.date).slice(6, 8) };
   }
@@ -928,7 +929,7 @@ function latestBLS() { // 가장 최근 발표된 값 (일정표가 시작되기
 const ECON_KEYS = ['cpi', 'pce', 'ppi', 'unemp'];
 function econSeries(k) { // 월간 지표 → [['YYYY-MM-01', 값, 보조값]]
   const M = S.db.market || {}, B = M.bls || {}, H = M.hist || {};
-  const toMap = a => Array.isArray(a) ? Object.fromEntries(a) : (a || {});
+  const toMap = a => Object.fromEntries(Object.entries(Array.isArray(a) ? Object.fromEntries(a) : (a || {})).filter(([, v]) => typeof v === 'number' && isFinite(v) && v !== 0)); // 빈 달(0)은 빼야 샴 지표·전년비가 안 틀어짐
   const yoy = (m, ym) => { const y0 = monthAdd(ym, -12); return m[ym] != null && m[y0] ? Math.round((m[ym] / m[y0] - 1) * 1000) / 10 : null; };
   const build = (a, b, f) => { const ma = toMap(a), mb = b ? toMap(b) : null; return Object.keys(ma).sort().map(ym => [ym + '-01', f(ma, ym), mb ? f(mb, ym) : undefined]).filter(r => r[1] != null); };
   if (k === 'cpi') return build(B.cpi, B.core, yoy);
@@ -944,7 +945,7 @@ function sahmAt(m, ym) { // 샴 규칙: 최근 3개월 평균 실업률 − 직�
   return prev.length >= 6 ? Math.round((cur - Math.min(...prev)) * 100) / 100 : null;
 }
 const RANGES = [['1w', '1주', 0.25], ['1m', '1개월', 1], ['6m', '6개월', 6], ['1y', '1년', 12], ['5y', '5년', 60], ['10y', '10년', 120]];
-const mHist = k => { const M = S.db.market || {}; if (ECON_KEYS.includes(k)) return econSeries(k); if (k === 'vix') return (M.vixHist && M.vixHist.length ? M.vixHist : M.vixyHist) || []; if (k === 'kospi') { const r = (M.hist || {}).kospi || [], e = (M.kospiLive || []).filter(x => !r.length || x[0] > r[r.length - 1][0]); return e.length ? r.concat(e) : r; } if (k === 'wti') { const H = M.hist || {}, r = H.wti || [], e = (H.wtiEst || []).filter(x => !r.length || x[0] > r[r.length - 1][0]); return e.length ? r.concat(e) : r; } return (M.hist || {})[k] || []; };
+const mHist = k => { const M = S.db.market || {}; if (ECON_KEYS.includes(k)) return econSeries(k); if (k === 'vix') { const iv = (M.hist || {}).vix, old = (M.vixHist && M.vixHist.length ? M.vixHist : M.vixyHist) || []; if (iv && iv.length) { const f = iv[0][0]; return old.filter(x => x[0] < f).concat(iv); } return old; } if (k === 'kospi') { const r = (M.hist || {}).kospi || [], e = (M.kospiLive || []).filter(x => !r.length || x[0] > r[r.length - 1][0]); return e.length ? r.concat(e) : r; } if (k === 'wti') { const H = M.hist || {}, r = H.wti || [], e = (H.wtiEst || []).filter(x => !r.length || x[0] > r[r.length - 1][0]); return e.length ? r.concat(e) : r; } return (M.hist || {})[k] || []; };
 const daysAgo = n => ymd(new Date(Date.now() - n * 86400000));
 const lastV = p => p && p.length ? p[p.length - 1][1] : null;
 const valAgo = (p, days) => { const lim = daysAgo(days), far = daysAgo(days + Math.max(10, days * 0.1)); let v = null; for (const x of p) { if (x[0] <= lim) v = x[0] >= far ? x[1] : null; else break; } return v; }; // 그 무렵 값이 없으면(데이터 공백) null
@@ -952,6 +953,7 @@ const avgSince = (p, days) => { const lim = daysAgo(days), a = p.filter(x => x[0
 const pctCh = (a, b) => a != null && b ? (a / b - 1) * 100 : null;
 const rankIn = (p, days, v) => { const lim = daysAgo(days), a = p.filter(x => x[0] >= lim).map(x => x[1]); if (!a.length || v == null) return null; return a.filter(x => x <= v).length / a.length * 100; };
 const sgn = (v, d = 1, u = '%') => v == null ? '-' : (v >= 0 ? '+' : '') + v.toFixed(d) + u;
+const krDay = it => { const t = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' }).replace(/-/g, ''); return String(it.date || '') === t ? '오늘' : '전 영업일'; };
 const mI = k => ((S.db.market || {}).items || {})[k];
 const cur = (k, histKey) => { const it = mI(k); return it ? it.v : lastV(mHist(histKey || k)); };
 
@@ -981,7 +983,7 @@ const INTERP = {
     if (m1 != null) { const d = v - m1, t = valAgo(mHist('us10y'), 30), y10 = lastV(mHist('us10y'));
       const why = t != null && y10 != null ? (y10 - t > 0.05 ? '10년물이 오르며(장기금리 상승) ' : y10 - t < -0.05 ? '2년물이 더 많이 내리며(금리 인하 기대) ' : '') : '';
       if (d > 0.1) s += ` 한 달 새 ${sgn(d, 2, '%p')} ${why}가팔라지는 중이에요.`; else if (d < -0.1) s += ` 한 달 새 ${sgn(d, 2, '%p')} 평탄해지는 중이에요.`; else s += ' 한 달 동안은 큰 변화가 없어요.'; }
-    return s + ' (연준 자료라 1~3주 늦게 반영돼요)'; },
+    return s + ((((S.db.market || {}).hist || {}).src || {}).spread ? '' : ' (연준 자료라 1~3주 늦게 반영돼요)'); },
   spx() { const p = mHist('spx'), v = cur('spx', 'spx'), it = mI('spx'); if (v == null || (it && it.proxy && !p.length)) return '미국 대형주 500개로 만든 대표 지수예요. 전 세계 위험자산 분위기를 가늠하는 기준이에요.';
     const lv = lastV(p) ?? v, m1 = pctCh(lv, valAgo(p, 30)), y1 = pctCh(lv, valAgo(p, 365)), mx = p.length ? Math.max(...p.map(x => x[1])) : null;
     return [m1 != null ? `한 달 ${sgn(m1, 1)}` : '', y1 != null ? `1년 ${sgn(y1, 1)}` : ''].filter(Boolean).join(', ') + (m1 != null || y1 != null ? '. ' : '') + (mx ? (lv >= mx * 0.98 ? '사상(조회 기간) 최고치 근처예요.' : lv <= mx * 0.8 ? `고점 대비 ${sgn(pctCh(lv, mx), 1)}로 약세장(-20%) 구간이에요.` : lv <= mx * 0.9 ? `고점 대비 ${sgn(pctCh(lv, mx), 1)}로 조정 구간이에요.` : `고점 대비 ${sgn(pctCh(lv, mx), 1)}.`) : ''); },
@@ -1005,7 +1007,7 @@ const INTERP = {
     return `${hy ? '하이일드' : 'Baa 회사채'} 스프레드 ${v.toFixed(2)}%p로 ${lvl} 수준이에요.` + (d != null ? (d >= (hy ? 1 : 0.4) ? ` 한 달 새 ${sgn(d, 2, '%p')} 급하게 벌어져, 시장이 기업 부도를 걱정하기 시작했다는 신호예요.` : d <= -(hy ? 0.5 : 0.2) ? ` 한 달 새 ${sgn(d, 2, '%p')} 좁혀졌어요.` : ' 한 달 동안 큰 변화는 없어요.') : ''); },
   dxy() { const p = mHist('dxy'), v = lastV(p); if (v == null) return '주요 교역국 통화 대비 달러 가치예요. 오르면 달러 강세예요.';
     const a = avgSince(p, 182), d = pctCh(v, a);
-    return `6개월 평균보다 ${sgn(d, 1)}. ` + (d > 1.5 ? '달러 강세 구간이라 원화 약세·신흥국 자금 유출 압력이 있고, 내 달러 자산의 원화 환산액에는 유리해요.' : d < -1.5 ? '달러 약세 구간이라 신흥국·위험자산에 우호적인 환경이에요.' : '뚜렷한 방향 없이 보합이에요.') + ' (연준 자료라 1~3주 늦게 반영돼요)'; },
+    return `6개월 평균보다 ${sgn(d, 1)}. ` + (d > 1.5 ? '달러 강세 구간이라 원화 약세·신흥국 자금 유출 압력이 있고, 내 달러 자산의 원화 환산액에는 유리해요.' : d < -1.5 ? '달러 약세 구간이라 신흥국·위험자산에 우호적인 환경이에요.' : '뚜렷한 방향 없이 보합이에요.') + ((((S.db.market || {}).hist || {}).src || {}).dxy ? '' : ' (연준 자료라 1~3주 늦게 반영돼요)'); },
   usdkrw() { const p = mHist('usdkrw'), v = cur('usdkrw'); if (v == null) return '';
     const r = rankIn(p, 365, v), m = pctCh(v, valAgo(p, 30));
     let s = `${Math.round(v).toLocaleString()}원${r != null ? `, 최근 1년 중 ${r >= 80 ? '높은' : r <= 20 ? '낮은' : '중간'} 수준(하위 ${Math.round(r)}%)` : ''}이에요.`;
@@ -1023,7 +1025,7 @@ const INTERP = {
     return `100엔당 ${v.toFixed(0)}원, 한 달 ${sgn(m, 1)}. ` + (a ? (v < a * 0.9 ? `10년 평균(${a.toFixed(0)}원)보다 크게 낮은 엔저 구간이라 일본 여행·엔화 자산에 유리해요.` : v > a * 1.1 ? `10년 평균(${a.toFixed(0)}원)보다 높은 엔고 구간이에요.` : `10년 평균(${a.toFixed(0)}원) 부근이에요.`) : ''); },
   indices() { const u = ['spx', 'ndx', 'dji'].map(mI).filter(Boolean), k = mI('kospi'); if (!u.length && !k) return '';
     const ua = u.length ? sum(u, x => x.chg || 0) / u.length : null;
-    return (ua != null ? `미국 증시는 평균 ${sgn(ua, 2)}${Math.abs(ua) >= 1.5 ? '로 크게 움직였어요' : ''}. ` : '') + (k ? `코스피는 전 영업일 ${sgn(k.chg, 2)}였어요.` : ''); },
+    return (ua != null ? `미국 증시는 평균 ${sgn(ua, 2)}${Math.abs(ua) >= 1.5 ? '로 크게 움직였어요' : ''}. ` : '') + (k ? `코스피는 ${krDay(k)} ${sgn(k.chg, 2)}였어요.` : ''); },
   rates() { const v = cur('us10y'); if (v == null) return ''; return `미 10년물 ${v.toFixed(2)}%. ` + (v >= 4.5 ? '장기금리가 높아 주식 밸류에이션과 대출금리에 부담이에요.' : v <= 3.5 ? '장기금리가 낮아 성장주·채권 가격에 우호적이에요.' : '중립적인 수준이에요.'); }
 };
 
@@ -1037,7 +1039,7 @@ function briefing() { // 규칙 기반 총평
   if (k) score += k.chg > 0.7 ? 1 : k.chg < -0.7 ? -1 : 0;
   const mood = score >= 2 ? ['📈', '위험선호'] : score <= -2 ? ['📉', '위험회피'] : ['⏸', '관망'];
   const lines = [];
-  if (us.length || k) lines.push(`${us.length ? `간밤 미국 증시는 ${us.map(x => `${x === mI('spx') ? 'S&P500' : '나스닥'} ${sgn(x.chg, 2)}`).join(', ')}로 마감했고` : ''}${k ? `${us.length ? ', ' : ''}코스피는 전 영업일 ${sgn(k.chg, 2)}였어요.` : '어요.'}`);
+  if (us.length || k) lines.push(`${us.length ? `간밤 미국 증시는 ${us.map(x => `${x === mI('spx') ? 'S&P500' : '나스닥'} ${sgn(x.chg, 2)}`).join(', ')}로 마감했고` : ''}${k ? `${us.length ? ', ' : ''}코스피는 ${krDay(k)} ${sgn(k.chg, 2)}였어요.` : '어요.'}`);
   if (vix) lines.push(vix.proxy ? `변동성 지표(VIXY)는 ${sgn(vix.chg, 1)}로 ${vix.chg > 3 ? '불안 심리가 커졌어요' : vix.chg < -3 ? '불안이 누그러졌어요' : '큰 변화가 없었어요'}.` : `VIX는 ${vix.v.toFixed(1)}로 ${vix.v >= 30 ? '공포' : vix.v >= 20 ? '경계' : '안정'} 구간이에요.`);
   if (y10 != null) lines.push(`미 10년물 금리는 ${y10.toFixed(2)}%${sp != null ? `, 장단기 금리차는 ${sgn(sp, 2, '%p')}${sp < 0 ? '로 역전 상태예요' : sp < 0.5 ? '로 플러스지만 좁아요' : '로 정상 구조예요'}` : '예요'}.`);
   { const c = mHist('cpi'), u = mHist('unemp'), lc = c[c.length - 1], lu = u[u.length - 1]; const um = Object.fromEntries(u.map(r => [r[0].slice(0, 7), r[1]])), sh = lu ? sahmAt(um, lu[0].slice(0, 7)) : null;
@@ -1110,18 +1112,18 @@ VIEWS.market = () => {
       <div class="flex" style="margin-top:12px"><span class="muted">그래프 기간</span><div class="seg">${RANGES.map(r => `<button class="${rk === r[0] ? 'on' : ''}" data-act="sub" data-k="mrange" data-v="${r[0]}">${r[1]}</button>`).join('')}</div></div></div>
   <h3 style="margin:18px 4px 8px">1층 · 위험 신호</h3>
   <div class="grid">
-    ${chartCard('vix', vixIt && vixIt.proxy ? 'VIX 변동성 <span class="muted" style="font-size:12px">(VIXY 대체)</span>' : 'VIX 변동성', { dec: 2, note: (S.db.market || {}).vixImported ? `가져온 CSV(${(S.db.market || {}).vixImported}) + 업데이트할 때마다 기록한 값` : '과거 데이터는 아래 링크에서 CSV를 받아 가져오면 바로 채워져요. 그 뒤로는 업데이트할 때마다 자동으로 이어서 기록돼요.', empty: '아래 링크에서 VIX CSV를 받아 "가져오기"를 누르면 10년치가 바로 채워져요.', csv: [['FRED VIXCLS', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS'], ['Cboe VIX_History', 'https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv']] })}
-    ${chartCard('spread', '장단기 금리차 (미 10년-2년)', { dec: 2, unit: '%p', diff: 1, zero: 1, color: '#7c5cff', note: 'Fed H.15 · 빨간 점선 아래면 역전' })}
-    ${chartCard('dxy', '달러인덱스 (Broad)', { dec: 2, color: '#16a34a', note: 'Fed H.10 Nominal Broad Dollar Index' })}
+    ${chartCard('vix', vixIt && vixIt.proxy ? 'VIX 변동성 <span class="muted" style="font-size:12px">(VIXY 대체)</span>' : 'VIX 변동성', { dec: 2, note: (((S.db.market || {}).hist || {}).src || {}).vix ? 'Investing.com 실시간 · 10년치' : (S.db.market || {}).vixImported ? `가져온 CSV(${(S.db.market || {}).vixImported}) + 업데이트할 때마다 기록한 값` : '과거 데이터는 아래 링크에서 CSV를 받아 가져오면 바로 채워져요. 그 뒤로는 업데이트할 때마다 자동으로 이어서 기록돼요.', empty: '아래 링크에서 VIX CSV를 받아 "가져오기"를 누르면 10년치가 바로 채워져요.', csv: [['FRED VIXCLS', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=VIXCLS'], ['Cboe VIX_History', 'https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv']] })}
+    ${chartCard('spread', '장단기 금리차 (미 10년-2년)', { dec: 2, unit: '%p', diff: 1, zero: 1, color: '#7c5cff', note: ((H.src || {}).spread ? 'Investing.com 실시간' : 'Fed H.15') + ' · 빨간 점선 아래면 역전' })}
+    ${chartCard('dxy', (H.src || {}).dxy ? '달러인덱스 (DXY)' : '달러인덱스 (Broad)', { dec: 2, color: '#16a34a', note: (H.src || {}).dxy ? 'ICE 달러인덱스 · Investing.com 실시간' : 'Fed H.10 Nominal Broad Dollar Index' })}
   </div>
   <h3 style="margin:18px 4px 8px">2층 · 시장 가격</h3>
   <div class="grid">
-    ${chartCard('spx', 'S&P 500', { dec: 2, color: '#f04452', note: H.spxImported ? `가져온 CSV(${H.spxImported}) + 업데이트할 때마다 기록한 값` : '과거 데이터는 FRED CSV로 채우고, 그 뒤로는 업데이트할 때마다 이어서 기록돼요.', empty: '아래 FRED 링크에서 CSV를 받아 "가져오기"를 누르면 10년치가 채워져요.', csv: [['FRED SP500', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500']] })}
-    ${chartCard('kospi', '코스피', { dec: 2, color: '#0ca678', note: '과거: 금융위원회 지수시세 · 최근: Investing.com (장중 값 포함)', empty: '공공데이터포털 키를 넣고 시장 데이터 업데이트를 누르면 10년치가 채워져요.' })}
-    ${chartCard('usdkrw', '원/달러 환율', { dec: 1, unit: '원', color: '#3182f6', note: 'ECB 기준환율' })}
+    ${chartCard('spx', 'S&P 500', { dec: 2, color: '#f04452', note: (H.src || {}).spx ? 'Investing.com 실시간 · 10년치' : H.spxImported ? `가져온 CSV(${H.spxImported}) + 업데이트할 때마다 기록한 값` : '과거 데이터는 FRED CSV로 채우고, 그 뒤로는 업데이트할 때마다 이어서 기록돼요.', empty: '아래 FRED 링크에서 CSV를 받아 "가져오기"를 누르면 10년치가 채워져요.', csv: [['FRED SP500', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500']] })}
+    ${chartCard('kospi', '코스피', { dec: 2, color: '#0ca678', note: (H.src || {}).kospi ? 'Investing.com (장중 값 포함)' : '과거: 금융위원회 지수시세 · 최근: Investing.com (장중 값 포함)', empty: '공공데이터포털 키를 넣고 시장 데이터 업데이트를 누르면 10년치가 채워져요.' })}
+    ${chartCard('usdkrw', '원/달러 환율', { dec: 1, unit: '원', color: '#3182f6', note: (H.src || {}).usdkrw ? 'Investing.com 실시간' : 'ECB 기준환율' })}
     ${chartCard('gold', `금 <span class="muted" style="font-size:12px">${esc(H.goldUnit || '')}</span>`, { dec: H.goldUnit === '$/oz' ? 1 : 0, unit: H.goldUnit === '원/g' ? '원' : '', pre: H.goldUnit === '$/oz' ? '$' : '', color: '#f5b100', note: H.goldSrc || '' })}
     ${chartCard('wti', 'WTI 원유 <span class="muted" style="font-size:12px">$/배럴</span>', { dec: 2, pre: '$', color: '#495057', note: (H.wtiSrc || 'WTI 현물가격') + ((H.wtiEst || []).some(x => !(H.wti || []).length || x[0] > H.wti[H.wti.length - 1][0]) ? ` · ${H.wti && H.wti.length ? H.wti[H.wti.length - 1][0] : ''} 이후는 USO 등락으로 추정` : ' (수일 지연)'), csv: [['FRED DCOILWTICO', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILWTICO']] })}
-    ${chartCard('jpykrw', '원/100엔 환율', { dec: 1, unit: '원', color: '#e64980', note: 'ECB 기준환율으로 계산' })}
+    ${chartCard('jpykrw', '원/100엔 환율', { dec: 1, unit: '원', color: '#e64980', note: (H.src || {}).jpykrw ? 'Investing.com 실시간' : 'ECB 기준환율로 계산' })}
   </div>
   <div class="card" style="margin-top:12px"><div class="muted" style="margin-bottom:8px">지수</div><div class="grid k4">${tile('spx', 'S&P 500')}${tile('ndx', '나스닥')}${tile('dji', '다우')}${tile('kospi', '코스피')}${tile('kosdaq', '코스닥')}</div>
     ${INTERP.indices() ? `<div class="hint">${esc(INTERP.indices())}</div>` : ''}
@@ -1345,17 +1347,19 @@ VIEWS.settings = () => {
   <div class="card" style="grid-column:1/-1"><h2>📈 시세·환율 연동</h2>
     <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="setq" data-k="enabled" ${st.quotes.enabled ? 'checked' : ''} style="width:auto"> <b>시세 연동 사용</b></label>
     <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" class="setq" data-k="auto" ${st.quotes.auto ? 'checked' : ''} style="width:auto"> 잠금 해제할 때 자동으로 업데이트</label>
-    <div class="hint">밖으로 보내는 것은 <b>종목코드·통화코드</b>(그리고 아래 키)뿐이에요. 금액, 수량, 계좌 같은 내 데이터는 절대 전송하지 않아요. 연결할 수 있는 주소는 아래 9곳으로 고정돼 있어요.</div>
+    <div class="hint">밖으로 보내는 것은 <b>종목코드·통화코드</b>(그리고 아래 키)뿐이에요. 금액, 수량, 계좌 같은 내 데이터는 절대 전송하지 않아요. 연결할 수 있는 주소는 아래 출처들로 고정돼 있어요.</div>
     <div class="tbl"><table>
       <tr><th>대상</th><th style="text-align:left">출처</th><th>갱신</th></tr>
-      <tr><td>환율 USD·JPY·EUR</td><td>Frankfurter(ECB) / ExchangeRate-API</td><td>하루 1회 기준환율</td></tr>
+      <tr><td>지수·VIX·환율·금·WTI·미 국채금리·달러인덱스 (현재가·그래프)</td><td>Investing.com (키 불필요, 비공식)</td><td>실시간 (막히면 아래 출처로 자동 전환)</td></tr>
+      <tr><td>환율 USD·JPY·EUR (대체)</td><td>Frankfurter(ECB) / ExchangeRate-API</td><td>하루 1회 기준환율</td></tr>
       <tr><td>암호화폐 (BTC 등)</td><td>업비트 공개 시세</td><td>실시간</td></tr>
-      <tr><td>해외주식·ETF</td><td>Finnhub (무료 키)</td><td>실시간</td></tr>
-      <tr><td>국내주식·ETF·코스피/코스닥</td><td>공공데이터포털 금융위원회 (무료 키)</td><td>전 영업일 종가</td></tr>
-      <tr><td>미 국채금리·달러인덱스</td><td>DBnomics (미 연준 자료)</td><td>수일 지연</td></tr>
+      <tr><td>해외주식·ETF (미 지수 대체)</td><td>Finnhub (무료 키)</td><td>실시간</td></tr>
+      <tr><td>국내 주식 (개별 종목)</td><td>Investing.com (키 불필요, 비공식)</td><td>실시간</td></tr>
+      <tr><td>국내 ETF · 국내 주식 대체 · 코스피/코스닥 대체</td><td>공공데이터포털 금융위원회 (무료 키)</td><td>전 영업일 종가</td></tr>
+      <tr><td>미 국채금리·달러인덱스 (대체, 3개월물)</td><td>DBnomics (미 연준 자료)</td><td>수일 지연</td></tr>
       <tr><td>미 경제지표 실제치</td><td>미 노동통계국(BLS)</td><td>발표 직후</td></tr>
-      <tr><td>WTI 원유 (그래프)</td><td>미 에너지정보청 EIA (무료 키)</td><td>수일 지연</td></tr>
-      <tr><td>금 (그래프)</td><td>KRX 금시장(공공데이터 키) / 없으면 PAXG(CoinGecko)</td><td>전 영업일</td></tr>
+      <tr><td>WTI 원유 (대체)</td><td>Alpha Vantage / EIA (무료 키)</td><td>수일 지연</td></tr>
+      <tr><td>금 (대체)</td><td>KRX 금시장(공공데이터 키) / 없으면 PAXG(CoinGecko)</td><td>전 영업일</td></tr>
     </table></div>
     <label class="f">Finnhub API 키 (finnhub.io 무료 가입)</label><input type="password" class="setqs" data-k="finnhubKey" value="${esc(st.quotes.finnhubKey)}" autocomplete="off">
     <label class="f">공공데이터포털 인증키 · 일반 인증키(Decoding) (data.go.kr에서 주식시세정보·증권상품시세정보·지수시세정보 각각 활용신청)</label><input type="password" class="setqs" data-k="dataGoKey" value="${esc(st.quotes.dataGoKey)}" autocomplete="off">
@@ -1894,6 +1898,12 @@ async function getJSON(url, ms = 9000) {
 async function fetchFx() {
   const want = ['USD', 'JPY', 'EUR'], inv = rates => { const o = {}; want.forEach(c => { if (rates && num(rates[c]) > 0) o[c] = 1 / num(rates[c]); }); return o; };
   let err;
+  try { // 실시간 원/달러·원/엔 (Investing.com). 유로는 ECB 값을 곁들임
+    const L = await fetchInvList(['usdkrw', 'jpykrw']); if (L.usdkrw) {
+      const o = { USD: L.usdkrw.v }; if (L.jpykrw) o.JPY = L.jpykrw.v / 100;
+      try { const j = await getJSON('https://api.frankfurter.dev/v1/latest?base=KRW&symbols=EUR'); Object.assign(o, inv(j.rates)); } catch (e) { }
+      return { rates: o, src: 'Investing.com 실시간', date: L.usdkrw.date };
+    } } catch (e) { err = e; }
   try { const j = await getJSON('https://api.frankfurter.dev/v1/latest?base=KRW&symbols=USD,JPY,EUR'); const o = inv(j.rates); if (o.USD) return { rates: o, src: 'ECB', date: j.date }; } catch (e) { err = e; }
   try { const j = await getJSON('https://open.er-api.com/v6/latest/KRW'); const o = inv(j.rates); if (o.USD) return { rates: o, src: 'ExchangeRate-API', date: j.time_last_update_utc }; } catch (e) { err = e; }
   throw err || new Error('환율 응답 오류');
@@ -1925,7 +1935,68 @@ async function fetchKRX(code, key) { // 국내 주식 → ETF 순서로 조회. 
   }
   throw err || new Error('종목을 찾지 못함');
 }
-const INV_ID = { kospi: 37426, kosdaq: 38016 };
+const INV_ID = { kospi: 37426, kosdaq: 38016, spx: 166, ndx: 14958, dji: 169, vix: 44336, us10y: 23705, us2y: 23701, dxy: 942611, usdkrw: 650, jpykrw: 159, gold: 68, oil: 8849 };
+const INV_MUL = { jpykrw: 100 }; // 엔/원 → 원/100엔
+const INV_RATE = ['us10y', 'us2y'];
+async function invGet(path) {
+  const r = await fetch('https://api.investing.com/api/financialdata/' + path, { headers: { 'domain-id': 'kr' } });
+  if (!r.ok) throw new Error('Investing.com HTTP ' + r.status);
+  return r.json();
+}
+async function fetchInvList(keys) { // 실시간 현재가 한 번에 → { k: {v, chg, diff, date} }
+  keys = keys || Object.keys(INV_ID);
+  const j = await invGet('table/list/' + keys.map(k => INV_ID[k]).join(','));
+  const cols = (j['@columns'] || []).map(c => c.Key), ix = (k, d) => { const i = cols.indexOf(k); return i >= 0 ? i : d; };
+  const iL = ix('Last', 8), iP = ix('Prev', 9), iC = ix('ChgPct', 13), out = {};
+  (j.data || []).forEach((row, n) => {
+    const d = row.data || [], k = keys[n], m = INV_MUL[k] || 1, v = num(String(d[iL]).replace(/,/g, '')) * m, prev = num(String(d[iP]).replace(/,/g, '')) * m;
+    const ts = (d.find(x => /^1[6-9]\d{8}$/.test(String(x))) || 0) * 1000;
+    if (k && v > 0) out[k] = { v: Math.round(v * 10000) / 10000, chg: num(d[iC]), diff: prev > 0 ? Math.round((v - prev) * 10000) / 10000 : null, date: new Date(ts || Date.now()).toLocaleDateString('en-CA', { timeZone: ['kospi', 'kosdaq'].includes(k) ? 'Asia/Seoul' : 'America/New_York' }).replace(/-/g, ''), ts };
+  });
+  if (!Object.keys(out).length) throw new Error('데이터 없음');
+  return out;
+}
+async function fetchInvRows(ids) { // Investing.com 번호들의 실시간 현재가 → { id: {v, chg, name} }
+  const out = {};
+  for (let i = 0; i < ids.length; i += 40) {
+    const part = ids.slice(i, i + 40), j = await invGet('table/list/' + part.join(','));
+    const cols = (j['@columns'] || []).map(c => c.Key), ix = (k, d) => { const n = cols.indexOf(k); return n >= 0 ? n : d; };
+    const iL = ix('Last', 8), iC = ix('ChgPct', 13);
+    (j.data || []).forEach((row, n) => { const d = row.data || [], v = num(String(d[iL]).replace(/,/g, '')); if (v > 0) out[part[n]] = { v, chg: num(d[iC]), name: d[7] || d[6] || '' }; });
+  }
+  return out;
+}
+async function invKrMap() { // 국내 상장 주식 종목코드 → Investing.com 번호 (기기에 7일 보관, 종목코드만 주고받음). ETF는 목록이 없어 제외
+  const M = S.db.market = S.db.market || {};
+  if (M.krEq && M.krEq.at > now() - 7 * 86400000 && Object.keys(M.krEq.map || {}).length > 1000) return M.krEq.map;
+  const j = await invGet('assets/equitiesByCountry/default?fields-list=id%2Cname%2Csymbol&country-id=11&page=0&page-size=5000');
+  const map = {}; (j.data || []).forEach(x => { if (x.Symbol && x.Id) map[String(x.Symbol).toUpperCase()] = [+x.Id, x.Name]; });
+  if (Object.keys(map).length < 1000) throw new Error('종목 목록을 못 받았어요');
+  M.krEq = { at: now(), map };
+  return map;
+}
+async function fetchKrLive(codes) { // → { code: {v, chg, name} } (Investing.com에 있는 국내 주식만)
+  const map = await invKrMap(), want = codes.map(c => c.toUpperCase()).filter(c => map[c]);
+  if (!want.length) return {};
+  const rows = await fetchInvRows(want.map(c => map[c][0])), out = {};
+  want.forEach(c => { const r = rows[map[c][0]]; if (r) out[c] = Object.assign(r, { name: map[c][1] || r.name }); });
+  return out;
+}
+async function fetchInvHist(k, start) { // 일별 종가 (오늘 장중 값 포함) → [[YYYY-MM-DD, v]]
+  const j = await invGet(`historical/${INV_ID[k]}?start-date=${start}&end-date=${today()}&time-frame=Daily&add-missing-rows=false`);
+  const m = INV_MUL[k] || 1, dec = INV_RATE.includes(k) ? 3 : 2;
+  const a = (j.data || []).map(x => [String(x.rowDateTimestamp || '').slice(0, 10), Math.round(num(x.last_closeRaw) * m * 10 ** dec) / 10 ** dec]).filter(x => x[0] && x[1] > 0).sort((a, b) => a[0] < b[0] ? -1 : 1);
+  if (!a.length) throw new Error('데이터 없음');
+  return a;
+}
+async function fetchInvHistAll(start, fail) {
+  const H = {}, keys = ['spx', 'kospi', 'vix', 'usdkrw', 'jpykrw', 'gold', 'oil', 'dxy', 'us10y', 'us2y'];
+  await Promise.all(keys.map(async k => { try { H[k] = await fetchInvHist(k, start); } catch (e) { fail.push('Investing.com 그래프(' + k + '): ' + e.message + ' → 기존 출처 사용'); } }));
+  if (H.oil) { H.wti = H.oil; delete H.oil; }
+  if (H.us10y && H.us2y) { const m = new Map(H.us2y); H.spread = H.us10y.filter(x => m.has(x[0])).map(x => [x[0], Math.round((x[1] - m.get(x[0])) * 100) / 100]); }
+  delete H.us2y;
+  return H;
+}
 async function fetchInvesting(k) { // Investing.com 지수 일별 (당일 장중 값 포함, 키 불필요, 비공식) → {v, chg, date, rows}
   const end = today(), start = ymd(new Date(Date.now() - 20 * 86400000));
   const r = await fetch(`https://api.investing.com/api/financialdata/historical/${INV_ID[k]}?start-date=${start}&end-date=${end}&time-frame=Daily&add-missing-rows=false`, { headers: { 'domain-id': 'kr' } });
@@ -1960,7 +2031,7 @@ async function fetchBLS(id, key) { // 미 노동통계국: 키 없으면 v1(같�
   const Y = new Date().getFullYear(), j = await getJSON(key ? `https://api.bls.gov/publicAPI/v2/timeseries/data/${id}?registrationkey=${encodeURIComponent(key)}&startyear=${Y - 10}&endyear=${Y}` : `https://api.bls.gov/publicAPI/v1/timeseries/data/${id}?startyear=${Y - 9}&endyear=${Y}`, 20000); // v1은 최대 10년
   if (j.status !== 'REQUEST_SUCCEEDED') { const m = (j.message || []).join(' '); const e = new Error(/daily threshold/i.test(m) ? '오늘 무료 조회 한도(같은 인터넷 연결에서 하루 25회)를 다 썼어요. 내일 다시 받아오거나, 설정에 BLS 무료 키를 넣으면 한도가 500회로 늘어요' : /key/i.test(m) ? 'BLS 키가 올바르지 않아요' : m || 'BLS 오류'); e.quota = /daily threshold/i.test(m); throw e; }
   const m = {};
-  ((j.Results.series[0] || {}).data || []).forEach(d => { if (/^M\d\d$/.test(d.period) && d.period !== 'M13') m[`${d.year}-${d.period.slice(1)}`] = num(d.value); });
+  ((j.Results.series[0] || {}).data || []).forEach(d => { if (/^M\d\d$/.test(d.period) && d.period !== 'M13' && /^-?\d/.test(String(d.value).trim())) m[`${d.year}-${d.period.slice(1)}`] = num(d.value); /* 발표 안 된 달은 '-'로 옴 (예: 2025년 10월 셧다운) */ });
   return m; // { 'YYYY-MM': value }
 }
 const isKRCode = t => /^[0-9][0-9A-Z]{5}$/i.test(t || '');
@@ -1980,7 +2051,13 @@ async function refreshQuotes(silent) {
   const kr = hs.filter(h => h.cls !== '암호화폐' && h.cur === 'KRW' && isKRCode(h.ticker));
   if (coins.length) { try { const m = await fetchUpbit(coins.map(h => h.ticker)); coins.forEach(h => { const r = m[h.ticker.toUpperCase()]; if (r) setP(h, r.p, r.chg, '업비트'); else fail.push(h.name + ': 업비트에 없는 심볼'); }); } catch (e) { fail.push('업비트: ' + e.message); } }
   if (us.length) { if (!q.finnhubKey) fail.push(`해외 ${us.length}종목: Finnhub 키가 필요해요`); else for (const g of byTk(us)) { try { const r = await fetchFinnhub(g[0].ticker, q.finnhubKey); g.forEach(h => setP(h, r.p, r.chg, 'Finnhub')); } catch (e) { fail.push(g[0].name + ': ' + e.message); } } }
-  if (kr.length) { if (!q.dataGoKey) fail.push(`국내 ${kr.length}종목: 공공데이터포털 키가 필요해요`); else for (const g of byTk(kr)) { try { const r = await fetchKRX(g[0].ticker, q.dataGoKey); g.forEach(h => setP(h, r.price, r.chg, '종가 ' + String(r.date).slice(4, 6) + '/' + String(r.date).slice(6, 8))); } catch (e) { fail.push(g[0].name + ': ' + e.message); } } }
+  let krLeft = kr;
+  if (kr.length) { try { // 국내 주식은 Investing.com 실시간 → 없으면(ETF 등) 금융위원회 전 영업일 종가
+    const L = await fetchKrLive([...new Set(kr.map(h => tkNorm(h.ticker)))]);
+    kr.forEach(h => { const r = L[tkNorm(h.ticker)]; if (r) setP(h, r.v, r.chg, '실시간'); });
+    krLeft = kr.filter(h => !L[tkNorm(h.ticker)]);
+  } catch (e) { fail.push('국내 실시간(Investing.com): ' + e.message + ' → 금융위원회 종가로 받아요'); } }
+  if (krLeft.length) { if (!q.dataGoKey) fail.push(`국내 ${krLeft.length}종목(ETF 등): 공공데이터포털 키가 필요해요`); else for (const g of byTk(krLeft)) { try { const r = await fetchKRX(g[0].ticker, q.dataGoKey); g.forEach(h => setP(h, r.price, r.chg, '종가 ' + String(r.date).slice(4, 6) + '/' + String(r.date).slice(6, 8))); } catch (e) { fail.push(g[0].name + ': ' + e.message); } } }
   if (ok.length) snapshotNow(); // 이번 달 순자산 기록도 최신 가격으로 갱신
   S.quoting = false;
   S.lastQuote = `${new Date().toLocaleString('ko-KR')} 업데이트 · 성공 ${ok.length}건${fail.length ? '\n실패: ' + fail.join('\n') : ''}`;
@@ -2030,9 +2107,9 @@ async function fetchKRIndexHist(name, key, start) { // 코스피 10년치 (금�
   }
   return [...out.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1).filter(x => x[1] > 0);
 }
-async function fetchHistory(q, fail) {
+async function fetchHistory(q, fail, have = {}) { // have: Investing.com에서 이미 받은 그래프는 건너뜀
   const H = {}, start = HIST_START(), jobs = [];
-  jobs.push((async () => { try {
+  if (!(have.spread && have.dxy && have.us10y)) jobs.push((async () => { try {
     const ids = [DBN.us10y, DBN.us2y, DBN.dxy];
     const j = await getJSON('https://api.db.nomics.world/v22/series?observations=1&series_ids=' + encodeURIComponent(ids.join(',')), 40000);
     const D = {}; (j.series && j.series.docs || []).forEach(d => { D[d.provider_code + '/' + d.dataset_code + '/' + d.series_code] = d.period.map((p, i) => [p, d.value[i]]).filter(x => typeof x[1] === 'number' && x[0] >= start); });
@@ -2046,14 +2123,14 @@ async function fetchHistory(q, fail) {
     (j.series && j.series.docs || []).forEach(d => { const a = d.period.map((p, i) => [p, d.value[i]]).filter(x => typeof x[1] === 'number' && x[0] >= start.slice(0, 7)); if (a.length) H[d.series_code === 'DPCCRG-M' ? 'pcecore' : 'pce'] = a; });
     if (!H.pce) throw new Error('데이터 없음');
   } catch (e) { fail.push('PCE 물가: ' + e.message); } })());
-  jobs.push((async () => { try {
+  if (!(have.usdkrw && have.jpykrw)) jobs.push((async () => { try {
     const j = await getJSON(`https://api.frankfurter.dev/v1/${start}..?base=USD&symbols=KRW,JPY`, 40000);
     const d = Object.entries(j.rates || {}).sort((a, b) => a[0] < b[0] ? -1 : 1);
     H.usdkrw = d.filter(([, r]) => r.KRW).map(([k, r]) => [k, r.KRW]);
     H.jpykrw = d.filter(([, r]) => r.KRW && r.JPY).map(([k, r]) => [k, Math.round(r.KRW / r.JPY * 10000) / 100]);
   } catch (e) { fail.push('환율 그래프: ' + e.message); } })());
-  if (q.dataGoKey) jobs.push((async () => { try { const k = await fetchKRIndexHist('코스피', q.dataGoKey, start); if (k.length) H.kospi = k; } catch (e) { fail.push('코스피 그래프: ' + e.message); } })());
-  if (q.avKey) jobs.push((async () => { try {
+  if (q.dataGoKey && !have.kospi) jobs.push((async () => { try { const k = await fetchKRIndexHist('코스피', q.dataGoKey, start); if (k.length) H.kospi = k; } catch (e) { fail.push('코스피 그래프: ' + e.message); } })());
+  if (have.wti) ; else if (q.avKey) jobs.push((async () => { try {
     const av = async fn => { const j = await getJSON(`https://www.alphavantage.co/query?${fn}&apikey=${encodeURIComponent(q.avKey)}`, 30000); const msg = j.Information || j.Note || j['Error Message']; if (msg) throw new Error(/premium|rate limit|per day|25 requests/i.test(msg) ? '오늘 무료 호출 한도(25회)를 넘었어요' : /invalid api key|apikey/i.test(msg) ? '키가 올바르지 않아요' : String(msg).slice(0, 80)); return j; };
     const j = await av('function=WTI&interval=daily');
     const w = (j.data || []).filter(x => x.value && x.value !== '.' && x.date >= start).map(x => [x.date, Math.round(num(x.value) * 100) / 100]).sort((a, b) => a[0] < b[0] ? -1 : 1);
@@ -2070,7 +2147,7 @@ async function fetchHistory(q, fail) {
     H.wti = ((j.response || {}).data || []).filter(x => x.value != null).map(x => [x.period, num(x.value)]); H.wtiSrc = 'EIA WTI 현물';
   } catch (e) { fail.push('WTI 원유(EIA): ' + e.message); } })());
   else if (!(S.db.market && S.db.market.hist && S.db.market.hist.wti)) fail.push('WTI 원유 그래프: Alpha Vantage 키를 넣거나 FRED CSV를 가져와 주세요');
-  jobs.push((async () => {
+  if (!have.gold) jobs.push((async () => {
     if (q.dataGoKey) { try { const g = await fetchKRXGold(q.dataGoKey, start); if (g.length) { H.gold = g; H.goldUnit = '원/g'; H.goldSrc = 'KRX 금시장'; return; } } catch (e) { fail.push('금(KRX 금시장): ' + e.message); } }
     try { const j = await getJSON('https://api.coingecko.com/api/v3/coins/pax-gold/market_chart?vs_currency=usd&days=365&interval=daily', 20000); H.gold = [...new Map((j.prices || []).map(([t, v]) => [ymd(new Date(t)), Math.round(v * 10) / 10])).entries()]; H.goldUnit = '$/oz'; H.goldSrc = 'PAXG(금 연동 토큰) · 최근 1년만'; }
     catch (e) { fail.push('금 그래프: ' + e.message); }
@@ -2088,11 +2165,16 @@ async function refreshMarket(force) {
   const put = (k, o) => M.items[k] = Object.assign({ at: now() }, o);
   const fail = [];
   const tasks = [];
-  tasks.push((async () => { try { const fx = await fetchFx(); put('usdkrw', { v: fx.rates.USD, date: fx.date, src: fx.src }); if (fx.rates.JPY) put('jpykrw', { v: fx.rates.JPY * 100, date: fx.date, src: fx.src }); if (fx.rates.EUR) put('eurkrw', { v: fx.rates.EUR, date: fx.date, src: fx.src }); setSettings({ fxRates: Object.assign({}, S.db.settings.fxRates, fx.rates), fxAt: now(), fxSrc: fx.src }); } catch (e) { fail.push('환율: ' + e.message); } })());
+  let INV = {}; // Investing.com 실시간 값: 받은 항목은 기존 출처보다 우선
+  try { INV = await fetchInvList(); Object.entries(INV).forEach(([k, r]) => put(k, Object.assign({ src: 'Investing.com' }, INV_RATE.includes(k) ? { v: r.v, diff: r.diff, date: r.date } : r))); }
+  catch (e) { fail.push('Investing.com 실시간: ' + e.message + ' → 기존 출처로 받아요'); }
+  M.invAt = Object.keys(INV).length ? now() : M.invAt;
+  tasks.push((async () => { try { const fx = await fetchFx(); if (!INV.usdkrw) put('usdkrw', { v: fx.rates.USD, date: fx.date, src: fx.src }); if (fx.rates.JPY && !INV.jpykrw) put('jpykrw', { v: fx.rates.JPY * 100, date: fx.date, src: fx.src }); if (fx.rates.EUR) put('eurkrw', { v: fx.rates.EUR, date: fx.date, src: fx.src }); setSettings({ fxRates: Object.assign({}, S.db.settings.fxRates, fx.rates), fxAt: now(), fxSrc: fx.src }); } catch (e) { fail.push('환율: ' + e.message); } })());
   tasks.push((async () => { try { const m = await fetchUpbit(['BTC']); put('btc', { v: m.BTC.p, chg: m.BTC.chg, src: '업비트' }); } catch (e) { fail.push('비트코인: ' + e.message); } })());
-  tasks.push((async () => { try { const d = await fetchDBn(Object.values(DBN)); Object.entries(DBN).forEach(([k, id]) => { const r = d[id]; if (r) put(k, { v: r.v, diff: r.prev != null ? r.v - r.prev : null, date: r.date, src: k === 'dxy' ? 'Fed H.10' : 'Fed H.15' }); }); } catch (e) { fail.push('미 국채금리·달러인덱스: ' + e.message); } })());
-  if (q.finnhubKey) tasks.push((async () => {
-    for (const it of MKT_US) {
+  tasks.push((async () => { try { const d = await fetchDBn(Object.values(DBN)); Object.entries(DBN).forEach(([k, id]) => { const r = d[id]; if (r && !INV[k]) put(k, { v: r.v, diff: r.prev != null ? r.v - r.prev : null, date: r.date, src: k === 'dxy' ? 'Fed H.10' : 'Fed H.15' }); }); } catch (e) { fail.push('미 국채금리·달러인덱스: ' + e.message); } })());
+  const usLeft = MKT_US.filter(it => !INV[it.k]);
+  if (!usLeft.length) ; else if (q.finnhubKey) tasks.push((async () => {
+    for (const it of usLeft) {
       let r = null, label = it.label;
       if (it.sym) { try { r = await fetchFinnhub(it.sym, q.finnhubKey); } catch (e) { } }
       if (!r) { try { r = await fetchFinnhub(it.alt, q.finnhubKey); label = it.altLabel; } catch (e) { fail.push(it.label + ': ' + e.message); } }
@@ -2103,12 +2185,17 @@ async function refreshMarket(force) {
   })()); else fail.push('미국 지수·VIX·금·유가: Finnhub 키가 필요해요');
   tasks.push((async () => { for (const [k, n] of [['kospi', '코스피'], ['kosdaq', '코스닥']]) { // 당일 값은 Investing.com, 안 되면 금융위원회(전 영업일)
     let err = '';
+    if (INV[k]) continue;
     try { const r = await fetchInvesting(k); put(k, { v: r.v, chg: r.chg, date: r.date, src: 'Investing.com' }); if (k === 'kospi') M.kospiLive = r.rows; continue; } catch (e) { err = e.message; }
     if (q.dataGoKey) { try { const r = await fetchKRIndex(n, q.dataGoKey); put(k, { v: r.v, chg: r.chg, date: r.date, src: '금융위원회 (전 영업일)' }); fail.push(n + ' 당일 값: ' + err + ' → 금융위원회 자료로 대신 표시'); } catch (e) { fail.push(n + ': ' + e.message); } }
     else fail.push(n + ': 당일 값을 못 받았고(' + err + ') 공공데이터포털 키도 없어요');
   } })());
   if (force || !M.histAt || now() - M.histAt > 12 * 3600000) tasks.push((async () => {
-    const H = await fetchHistory(q, fail);
+    const IH = await fetchInvHistAll(HIST_START(), fail);
+    const H = Object.assign(await fetchHistory(q, fail, IH), IH);
+    H.src = Object.fromEntries(Object.keys(IH).map(k => [k, 'Investing.com']));
+    if (IH.gold) { H.goldUnit = '$/oz'; H.goldSrc = '금 현물 (Investing.com)'; }
+    if (IH.wti) { H.wtiSrc = 'WTI 선물 근월물 (Investing.com)'; H.wtiEst = []; }
     M.hist = Object.assign(M.hist || {}, H); if (Object.keys(H).length) M.histAt = now();
   })());
   if ((force || !M.blsAt || now() - M.blsAt > 12 * 3600000 || (!M.bls10 && Object.keys((M.bls || {}).unemp || {}).length < 40)) && !(M.blsQuotaAt && now() - M.blsQuotaAt < 6 * 3600000 && !q.blsKey)) tasks.push((async () => {
@@ -2117,10 +2204,15 @@ async function refreshMarket(force) {
     if (Object.keys(bls).length) { M.bls = Object.assign(M.bls || {}, bls); if (Object.keys(bls).length === Object.keys(BLS_SERIES).length) { M.blsAt = now(); M.bls10 = true; M.blsQuotaAt = 0; } }
   })());
   await Promise.all(tasks);
+  if (Object.keys(INV).length && M.hist) { // 그래프 끝점도 실시간 값으로 (Investing.com에서 받은 그래프만)
+    const src = M.hist.src || {}, setL = (hk, v, d) => { const a = M.hist[hk]; if (!src[hk] || !a || !a.length || !isFinite(v)) return; const dd = String(d).replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3'), l = a[a.length - 1]; if (l[0] === dd) l[1] = v; else if (l[0] < dd) a.push([dd, v]); };
+    [['spx', 'spx'], ['kospi', 'kospi'], ['vix', 'vix'], ['usdkrw', 'usdkrw'], ['jpykrw', 'jpykrw'], ['gold', 'gold'], ['wti', 'oil'], ['dxy', 'dxy'], ['us10y', 'us10y']].forEach(([hk, ik]) => { if (INV[ik]) setL(hk, INV[ik].v, INV[ik].date); });
+    if (INV.us10y && INV.us2y) setL('spread', Math.round((INV.us10y.v - INV.us2y.v) * 100) / 100, INV.us10y.date);
+  }
   // 실제 WTI·금 시세가 있으면 ETF 대신 사용
   const Hh = M.hist || {}, lastTwo = a => a && a.length > 1 ? [a[a.length - 1], a[a.length - 2]] : null;
-  const wAll = mHist('wti'), w2 = lastTwo(wAll), isEst = (Hh.wtiEst || []).some(x => w2 && x[0] === w2[0][0]); if (w2) put('oil', { v: w2[0][1], chg: pctCh(w2[0][1], w2[1][1]), date: w2[0][0], src: isEst ? 'WTI 추정(USO 등락 반영)' : Hh.wtiSrc || 'WTI 현물' });
-  const g2 = lastTwo(Hh.gold); if (g2) put('gold', { v: g2[0][1], chg: pctCh(g2[0][1], g2[1][1]), date: g2[0][0], src: Hh.goldSrc, unit: Hh.goldUnit === '원/g' ? '원/g' : '' });
+  const wAll = mHist('wti'), w2 = lastTwo(wAll), isEst = (Hh.wtiEst || []).some(x => w2 && x[0] === w2[0][0]); if (w2 && !INV.oil) put('oil', { v: w2[0][1], chg: pctCh(w2[0][1], w2[1][1]), date: w2[0][0], src: isEst ? 'WTI 추정(USO 등락 반영)' : Hh.wtiSrc || 'WTI 현물' });
+  const g2 = lastTwo(Hh.gold); if (g2 && !INV.gold) put('gold', { v: g2[0][1], chg: pctCh(g2[0][1], g2[1][1]), date: g2[0][0], src: Hh.goldSrc, unit: Hh.goldUnit === '원/g' ? '원/g' : '' });
   M.at = now(); M.fail = fail;
   S.marketing = false; persist(); render();
   toast(fail.length ? `시장 데이터 갱신 (일부 ${fail.length}건 실패)` : '시장 데이터를 갱신했어요');
